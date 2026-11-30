@@ -403,7 +403,7 @@ README, wrapper help and setup guidance SHALL name `--container-setup` as the fi
 
 #### Scenario: Operator chooses a mode explicitly
 - **WHEN** an operator reads the guidance
-- **THEN** it explains that `CODEX_CONTAINER_NETWORK` selects offline, provider or unrestricted, that builds need `CODEX_CONTAINER_MAINTENANCE=1`, and that selecting a mode does not prove restricted readiness
+- **THEN** it explains that `CODEX_CONTAINER_NETWORK` selects offline, mirror, provider or unrestricted, that builds need `CODEX_CONTAINER_MAINTENANCE=1`, and that selecting a mode does not prove restricted readiness
 
 ### Requirement: Verified launch engine
 Before image inspection, building, or session startup, the wrapper SHALL verify that the engine used for those operations reports Linux and rootless operation explicitly. Query failure, rootful operation, or missing or unexpected fields SHALL fail with an actionable error. This requirement SHALL apply independently of YOLO, shell mode, and `--container-build`; wrapper help SHALL require no engine query.

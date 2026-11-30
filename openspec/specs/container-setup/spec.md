@@ -27,7 +27,7 @@ Setup SHALL explain and collect network mode, provider authentication method whe
 
 #### Scenario: First setup choices
 - **WHEN** the user reviews first-run defaults on a host where a same-host launch service is reachable or can be started
-- **THEN** network options distinguish offline, provider-restricted and unrestricted use, and provider questions distinguish account from API authentication
+- **THEN** network options distinguish offline, mirror, provider-restricted and unrestricted use, and provider questions distinguish account from API authentication
 - **AND** accepting the first-run network/authentication defaults selects provider/account without requiring an API key
 - **AND** shared host credentials, isolated fresh state, worktree-parent exposure and permission bypass are explained before selection
 
@@ -116,7 +116,7 @@ Managed launches SHALL verify the entry script, the launcher core and the agent 
 - **THEN** the release contains `launcher/core.sh` and `agent/launcher.sh` as protected files, and a managed launch refuses a release where either is writable by others
 
 ### Requirement: Mode-specific image and guard preparation
-Setup SHALL inspect or prepare the runtime image and the additional components required by the selected mode. The runtime image SHALL be built through the wrapper's build-only operation. Every mode SHALL also receive the session engine image, built from its digest-pinned base, and the engine seccomp profile derived from the engine host's default profile. Restricted modes SHALL receive a validated static guard and digest manifest. Provider mode, Codex's default, SHALL also receive a valid selected policy, a private runtime directory and an immutable proxy image identity. Existing suitable artifacts SHALL be reused unless refresh is approved.
+Setup SHALL inspect or prepare the runtime image and the additional components required by the selected mode. The runtime image SHALL be built through the wrapper's build-only operation. Every mode SHALL also receive the session engine image, built from its digest-pinned base, and the engine seccomp profile derived from the engine host's default profile. Restricted modes SHALL receive a validated static guard and digest manifest. Provider mode, Codex's default, SHALL also receive a valid selected policy, a private runtime directory and an immutable proxy image identity. Mirror and provider setup SHALL prepare an immutable egress service with the matching protected mirror catalog, trust configuration and qualification inputs. Existing suitable artifacts SHALL be reused unless refresh is approved.
 
 #### Scenario: Fresh provider setup
 - **WHEN** provider setup is approved with no prepared artifacts
@@ -141,8 +141,13 @@ Setup SHALL inspect or prepare the runtime image and the additional components r
 - **WHEN** setup prepares any mode
 - **THEN** the installation records the engine image identity and the engine seccomp profile, and a later setup reuses them unless their inputs or the engine host's default profile changed
 
+#### Scenario: Fresh mirror setup
+- **WHEN** mirror setup is approved with no prepared assets
+- **THEN** setup prepares the guard and trusted mirror service and qualifies them through the selected runtime path
+- **AND** setup prepares the private profile library and reports authentication as not applicable
+
 ### Requirement: Persistent non-secret managed launch preferences
-Setup SHALL save versioned non-secret preferences and a managed launcher usable from any workspace without exports. Preferences and launcher code SHALL stay outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and the current directory. Direct invocation SHALL accept explicit runtime modes. An unset or empty effective mode SHALL select Codex's provider default, which needs the provider settings or gets setup guidance. The saved workspace scope SHALL apply only to session launches: host management commands such as `--container-toolchain` SHALL reach the wrapper with their arguments unchanged.
+Setup SHALL save versioned non-secret preferences and a managed launcher usable from any workspace without exports. Preferences and launcher code SHALL stay outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and the current directory. Direct invocation SHALL accept explicit runtime modes. An unset or empty effective mode SHALL select Codex's provider default, which needs the provider settings or gets setup guidance. The saved workspace scope SHALL apply only to session launches: host management commands such as `--container-toolchain` and `--container-mirror` SHALL reach the wrapper with their arguments unchanged.
 
 #### Scenario: New terminal and workspace
 - **WHEN** the user invokes the managed launcher in a new terminal from a separate workspace
@@ -169,7 +174,7 @@ Setup SHALL save versioned non-secret preferences and a managed launcher usable 
 - **AND** setup atomically upgrades the recognized dispatcher without overwriting unrelated command files
 
 #### Scenario: Saved mode supplies launch configuration
-- **WHEN** a validated managed launcher supplies saved offline, provider or unrestricted mode and there is no network environment override
+- **WHEN** a validated managed launcher supplies saved offline, mirror, provider or unrestricted mode and there is no network environment override
 - **THEN** the wrapper uses that mode instead of its default
 - **AND** existing mode-specific readiness and qualification checks still determine whether an application can start
 
@@ -188,8 +193,12 @@ Setup SHALL save versioned non-secret preferences and a managed launcher usable 
 - **THEN** the toolchain command lists the library and no session starts
 - **AND** a session started by the same launcher still mounts the parent of the current directory
 
+#### Scenario: Mirror command with the saved worktree scope
+- **WHEN** setup saved the worktree scope and the operator invokes `--container-mirror add` through the managed launcher
+- **THEN** the management command runs on the host and validates the import against the effective widened workspace and state mounts
+
 ### Requirement: Credential-preserving authentication assistance
-Setup SHALL support reusing selected shared account state or offering an explicit fresh login in isolated state. It SHALL NOT copy credentials, collect or persist API keys/tokens in setup preferences, or require an API key for account use. Authentication SHALL use the chosen installed sandbox and preserve its selected network and CA policies.
+In modes using provider authentication, setup SHALL support reusing selected shared account state or offering an explicit fresh login in isolated state. It SHALL NOT copy credentials, collect or persist API keys/tokens in setup preferences, or require an API key for account use. Authentication SHALL use the chosen installed sandbox and preserve its selected network and CA policies.
 
 #### Scenario: Fresh account login
 - **WHEN** an account user chooses fresh isolated state and accepts login after sandbox validation
@@ -205,6 +214,10 @@ Setup SHALL support reusing selected shared account state or offering an explici
 - **WHEN** the account method is selected and `codex login --device-auth` fails, for example because device-code login is not enabled for the ChatGPT account or workspace
 - **THEN** setup reports authentication pending with the device-code prerequisite and the API-key alternative
 - **AND** it publishes no port and adds no host-network exception for a browser callback
+
+#### Scenario: Mirror mode skips authentication assistance
+- **WHEN** setup runs in mirror mode
+- **THEN** it offers no login and asks for no key
 
 ### Requirement: Verified readiness with separate authentication status
 Setup SHALL declare the selected sandbox ready only after installed-path checks, engine verification, artifact validation and a smoke launch succeed through the actual selected runtime path. Restricted candidates SHALL additionally pass the installation enforcement gate and publish its protected matching report before activation. Completion output SHALL separately report authentication as verified, pending or not applicable, provide the launch/rerun commands and identify PATH requirements.
@@ -311,6 +324,15 @@ When provider mode is selected, setup SHALL show a residual-exfiltration notice 
 - **THEN** a provider selection asks for the acknowledgement again
 - **AND** offline and unrestricted selections do not show the provider notice
 
+#### Scenario: Operator declines the mirror notice
+- **WHEN** the operator selects mirror mode and declines its acknowledgement
+- **THEN** setup offers the network choices again before mutating installation, image or state resources
+
+#### Scenario: Operator acknowledges the mirror notice
+- **WHEN** the operator selects mirror mode
+- **THEN** setup explains that permitted request paths and timing are visible to mirror upstreams
+- **AND** setup requires an explicit acknowledgement before preparation
+
 ### Requirement: Setup collects agent resource budgets and session lifetime
 Setup SHALL ask for the agent memory, CPU and process budgets and the optional session lifetime. It SHALL validate each answer with the same rules as the wrapper and repeat the question after an invalid answer. First-run defaults SHALL be `4g`, `2`, `512` and `0` (disabled). On rerun, the saved values SHALL be proposed. The setup plan SHALL list the selected values before confirmation.
 
@@ -386,7 +408,7 @@ Before asking for the network mode, setup SHALL check, read-only, whether a same
 
 #### Scenario: Host without systemd user manager or service
 - **WHEN** setup runs where no launch service answers and `systemctl --user` is missing or fails, as in a Podman machine distribution on WSL
-- **THEN** setup states that offline and provider networking need a same-host service and that none is available or startable
+- **THEN** setup states that offline, mirror and provider networking need a same-host service and that none is available or startable
 - **AND** it asks for explicit confirmation of unrestricted networking and saves the local engine as the launch endpoint
 
 #### Scenario: Local endpoint leaves CONTAINER_HOST unset
@@ -475,3 +497,20 @@ After setup prepares the runtime image of a new release, it SHALL rerun the chec
 #### Scenario: Nothing to re-verify
 - **WHEN** no toolchain is installed, or every installed toolchain was verified on the new base
 - **THEN** setup runs no toolchain check
+
+### Requirement: Self-contained image build contexts
+Every image build context shipped by a release SHALL admit through its `.containerignore` allowlist every source file copied by its `Containerfile`, and every Python module copied into the proxy or runtime image SHALL have its local module imports present in that image. Setup SHALL include `network/.containerignore` in the proxy image reuse inputs so build-context filter changes trigger a rebuild.
+
+#### Scenario: Proxy image build context admits all mirror modules
+- **WHEN** setup builds the egress proxy image from `network/Containerfile`
+- **THEN** `network/.containerignore` admits `Containerfile`, `.containerignore`, and every module named in `COPY` (including `mirror.py`, `mirror_policy.py`, `mirror_cache.py`, and `mirror_metadata.py`)
+- **AND** every local module imported by those proxy files is copied into `/opt/sandbox-egress/`
+
+#### Scenario: Runtime image includes modules imported by copied egress code
+- **WHEN** the runtime image is built from `Containerfile`
+- **THEN** `.containerignore` admits every file copied by `Containerfile`
+- **AND** `Containerfile` copies `network/revisions.py` alongside `network/relay.py` and `network/mux.py` so `/opt/sandbox-egress/mux.py` resolves its local imports inside the built image
+
+#### Scenario: Proxy image reuse invalidates when the build-context allowlist changes
+- **WHEN** `network/.containerignore` differs between the previous release and the candidate release during setup
+- **THEN** setup does not reuse the previous proxy image identity and builds a fresh proxy image
