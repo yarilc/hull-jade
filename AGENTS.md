@@ -27,11 +27,13 @@
 - `agent/profile.json` is the single source of Codex-specific values used by
   shared code; `agent/policies/default.json` holds the OpenAI provider profiles.
 - `network/` holds the shared restricted-session implementation (guard, proxy,
-  relay, policy, platform checks, qualification and the `session.py` helper);
-  `setup/` holds the shared guided setup (`setup.py`, `common.py`, `launch.py`,
-  `smoke.py`), the `diagnostics.py` stderr filter and the operator toolchain
-  library (`toolchains.py`, mounted read-only at `/toolchains`);
-  `docs/setup.md` documents it.
+  relay, policy, platform checks, qualification, the read-only dependency
+  mirror `mirror*.py` with the protocol revisions in `revisions.py`, and the
+  `session.py` helper); `setup/` holds the shared guided setup (`setup.py`,
+  `common.py`, `launch.py`, `smoke.py`), the `diagnostics.py` stderr filter,
+  the operator toolchain library (`toolchains.py`, mounted read-only at
+  `/toolchains`) and the dependency mirror library (`mirrors.py` and its
+  `mirror-catalog/`); `docs/setup.md` documents it.
 
 ## Shared and agent-specific files
 
@@ -42,9 +44,9 @@
 `test_tls_client_hello.py`, `test_tls_proxy.py`, `test_platform.py`,
 `test_qualification.py`, `test_guard.py`, `test_session.py`,
 `test_network_feasibility.py`, `test_engine.py`, `test_toolchains.py`,
-`test_windows_bootstrap.py`, `test_windows_enter.py`, `guard_terminal_probe.py`
-and their fixtures) are copied unchanged from
-`sandbox-container` at tag `sandbox-ref-36`. Never edit them here and never add an
+`test_windows_bootstrap.py`, `test_windows_enter.py`, `test_mirror_profiles.py`,
+`test_dependency_mirror.py`, `guard_terminal_probe.py` and their fixtures) are copied unchanged from
+`sandbox-container` at tag `sandbox-ref-37`. Never edit them here and never add an
 agent identifier (`codex`, `openai`) to them: fix a defect in `sandbox-container`
 first, then copy the files again and update the manifest in
 `tests/test_reference_copy.py`. Codex values come only from `agent/`, the
@@ -64,7 +66,7 @@ Run from the repository root:
 
 ```bash
 bash ./codex-container.sh --container-setup  # Guided setup and managed launcher
-export CODEX_CONTAINER_NETWORK=unrestricted   # direct launches: offline/provider/unrestricted
+export CODEX_CONTAINER_NETWORK=unrestricted   # direct launches: offline/mirror/provider/unrestricted
 CODEX_CONTAINER_MAINTENANCE=1 ./codex-container.sh --container-build  # Build only, then exit
 ./codex-container.sh                    # Start in the current workspace
 ./codex-container.sh --container-shell # Open Bash in the runtime image
@@ -136,7 +138,7 @@ saved mode. Restricted Codex launches add a protected
 `--no-daemon -c sandbox_mode="danger-full-access"` because Codex's own sandbox cannot start
 under the guard; never weaken the guard to make it work. Every image build,
 including the automatic build of a missing image, requires the exact
-`CODEX_CONTAINER_MAINTENANCE=1`. `offline` and `provider` require host
+`CODEX_CONTAINER_MAINTENANCE=1`. `offline`, `mirror` and `provider` require host
 Python 3, a same-host Unix rootless
 Netavark service with Podman >= 4.9, Landlock ABI >= 3, a protected
 installation with the guard in `network/bin`, and a current qualification

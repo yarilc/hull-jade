@@ -345,13 +345,13 @@ test ! -e /codex-home/codex-test-executable
             path = context / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('DUMMY-NOT-A-CREDENTIAL')
-        for name in ('relay.py', 'mux.py'):
+        for name in ('relay.py', 'mux.py', 'revisions.py'):
             (context / 'network' / name).write_text('# relay input')
-        # Only the image recipe, the ignore file and the two relay inputs pass.
+        # Only the image recipe, the ignore file and the three relay inputs pass.
         (context / 'Containerfile').write_text(
             'FROM ' + IMAGE + '\nCOPY . /context\n'
             'RUN cd /context && test "$(find . -mindepth 1 -type f | sort | tr \'\\n\' \' \')" = '
-            '"./.containerignore ./Containerfile ./network/mux.py ./network/relay.py "\n')
+            '"./.containerignore ./Containerfile ./network/mux.py ./network/relay.py ./network/revisions.py "\n')
         iidfile = self.base / 'test-image-id'
         def remove_image():
             if iidfile.exists():
