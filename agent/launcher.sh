@@ -59,3 +59,12 @@ agent_command_args() {
 agent_approval_bypass() {
     agent_bypass_args=(--yolo)
 }
+
+# The runtime image copies network/revisions.py beside the relay, but the shared
+# core's fixed build-inputs-hash list names only relay.py and mux.py, so the
+# revision module is declared here. The core skips duplicates, so this stays
+# correct once the reference hashes it too. No build argument is added.
+agent_build_args() {
+    agent_build_args=()
+    agent_build_inputs=(network/revisions.py)
+}

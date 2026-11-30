@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Let the operator select offline, provider-restricted or explicitly unrestricted networking for Codex sessions, enforce the restricted modes outside the agent with the shared native guard and exact-destination egress proxy, and document what that enforcement does not cover.
+Let the operator select offline, read-only dependency mirror, provider-restricted or explicitly unrestricted networking for Codex sessions, enforce the restricted modes outside the agent with the shared native guard and exact-destination egress proxy, and document what that enforcement does not cover.
 
 ## Requirements
 
@@ -89,10 +89,10 @@ Restricted sessions SHALL admit native Linux and WSL2 x86_64 installations with 
 - **AND** a policy denial stops preparation without disabling modules, relabeling or adding privileges
 
 ### Requirement: Codex native sandbox under the outer boundary
-Because Codex's own command sandbox cannot run under the guard, the wrapper SHALL add a protected `-c sandbox_mode="danger-full-access"` before the user's arguments in `offline` and `provider` Codex launches, and SHALL NOT add it in `unrestricted`. Because Codex's shared background server needs a Unix listener that the guard denies, those launches SHALL also add a protected `--no-daemon` before the overrides. Codex sandbox settings SHALL NOT broaden the outer boundary or weaken the guard.
+Because Codex's own command sandbox cannot run under the guard, the wrapper SHALL add a protected `-c sandbox_mode="danger-full-access"` before the user's arguments in restricted Codex launches, and SHALL NOT add it in `unrestricted`. Because Codex's shared background server needs a Unix listener that the guard denies, those launches SHALL also add a protected `--no-daemon` before the overrides. Codex sandbox settings SHALL NOT broaden the outer boundary or weaken the guard.
 
 #### Scenario: Codex runs a command in a restricted session
-- **WHEN** Codex executes a shell command in offline or provider mode without operator sandbox arguments
+- **WHEN** Codex executes a shell command in offline, mirror or provider mode without operator sandbox arguments
 - **THEN** the command runs under the guard with Codex's own sandbox disabled by the protected override
 - **AND** the command has no network or IPC access beyond the selected mode
 
@@ -109,7 +109,7 @@ Because Codex's own command sandbox cannot run under the guard, the wrapper SHAL
 - **THEN** no sandbox override and no `--no-daemon` are added, and Codex's own sandbox works as before
 
 #### Scenario: Restricted launch without the embedded-mode notice
-- **WHEN** Codex starts in offline or provider mode, interactively or with a subcommand such as `exec`, `login` or `mcp`
+- **WHEN** Codex starts in offline, mirror or provider mode, interactively or with a subcommand such as `exec`, `login` or `mcp`
 - **THEN** it runs embedded without printing `Running without the shared background server`
 
 ### Requirement: External Unix endpoints are denied
