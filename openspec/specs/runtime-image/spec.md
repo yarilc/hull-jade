@@ -17,6 +17,10 @@ Without an explicit build request, the wrapper SHALL use an existing selected im
 - **WHEN** the Containerfile or another build input changed after the image was built, or the image has no `build-inputs-hash` label
 - **THEN** a launch without `--container-build` stops before creation and names the rebuild command
 
+#### Scenario: Relay revision module changed
+- **WHEN** only `network/revisions.py` changed after the image was built
+- **THEN** the image's `build-inputs-hash` label no longer matches, and a launch without `--container-build` stops before creation and names the rebuild command
+
 #### Scenario: Image is missing
 - **WHEN** inspection returns 1 and `CODEX_CONTAINER_MAINTENANCE=1` is set
 - **THEN** the wrapper builds the selected image and proceeds only if the build succeeds
@@ -60,7 +64,7 @@ The wrapper SHALL retain `CODEX_CONTAINER_IMAGE` and the existing default image.
 
 ### Requirement: Exclude repository content from build inputs by default
 
-The project SHALL provide a `.containerignore` that excludes all application build inputs except the current `Containerfile` and the agent-side relay inputs `network/relay.py` and `network/mux.py`. Repository metadata, local configuration and state, credentials, caches, documentation, tests, other network files, and newly added unrelated files SHALL be excluded at every depth. Build tooling metadata required to apply the ignore policy SHALL remain usable.
+The project SHALL provide a `.containerignore` that excludes all application build inputs except the current `Containerfile` and the agent-side relay inputs `network/relay.py`, `network/mux.py` and `network/revisions.py`. Repository metadata, local configuration and state, credentials, caches, documentation, tests, other network files, and newly added unrelated files SHALL be excluded at every depth. Build tooling metadata required to apply the ignore policy SHALL remain usable.
 
 #### Scenario: Repository includes sensitive and unrelated files
 - **WHEN** a build context contains `.git`, `.codex`, `.env`, nested credentials or caches, test state, documentation, tests, and an otherwise unknown file
@@ -72,7 +76,7 @@ The project SHALL provide a `.containerignore` that excludes all application bui
 
 #### Scenario: Relay inputs are the only network files
 - **WHEN** the build context is evaluated
-- **THEN** only `network/relay.py` and `network/mux.py` are available from `network/`, and they are installed at `/opt/sandbox-egress/`
+- **THEN** only `network/relay.py`, `network/mux.py` and `network/revisions.py` are available from `network/`, and they are installed at `/opt/sandbox-egress/`
 
 ### Requirement: Document image and build-context policy
 
@@ -111,7 +115,7 @@ The pinned Codex version SHALL equal the CLI version recorded in the protected n
 - **THEN** the credential-free unit suite fails and names both versions
 
 ### Requirement: Restricted sessions use an immutable runtime image identity
-Offline and provider launches SHALL resolve the selected runtime image to its immutable image ID before preparation and SHALL create the agent container from that ID. An unresolvable or malformed identity SHALL stop startup. Unrestricted launches MAY keep using the image name.
+Offline, mirror and provider launches SHALL resolve the selected runtime image to its immutable image ID before preparation and SHALL create the agent container from that ID. An unresolvable or malformed identity SHALL stop startup. Unrestricted launches MAY keep using the image name.
 
 #### Scenario: Image tag moves during a launch
 - **WHEN** the selected tag is rebuilt after a restricted launch has resolved its identity
@@ -122,7 +126,7 @@ Offline and provider launches SHALL resolve the selected runtime image to its im
 - **THEN** startup fails before agent execution
 
 ### Requirement: Proxy image acquisition requires maintenance and a digest
-Provider mode SHALL use the immutable egress proxy image named by `CODEX_CONTAINER_EGRESS_IMAGE`. An absent proxy image SHALL be pulled only with exact `CODEX_CONTAINER_MAINTENANCE=1` and only when the reference is pinned by digest. Otherwise startup SHALL fail with maintenance guidance before agent execution.
+Mirror and provider modes SHALL use the immutable egress proxy image named by `CODEX_CONTAINER_EGRESS_IMAGE`. An absent proxy image SHALL be pulled only with exact `CODEX_CONTAINER_MAINTENANCE=1` and only when the reference is pinned by digest. Otherwise startup SHALL fail with maintenance guidance before agent execution.
 
 #### Scenario: Proxy image absent without authorization
 - **WHEN** the proxy image is absent and maintenance is not authorized or the reference has no digest
