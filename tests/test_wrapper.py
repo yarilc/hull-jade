@@ -179,9 +179,14 @@ class RestrictedTests(WrapperTests):
                                 CODEX_CONTAINER_EGRESS_IMAGE='sha256:' + 'e' * 64, **(self.restricted | env))
 
     def tail(self, create):
-        """The Codex command after the guard's mode separator and, in provider mode, the relay."""
+        """The Codex command after the guard's mode separator and, in provider mode, the relay.
+
+        Since sandbox-ref-37 the relay takes its mirror mode switch before the command."""
         command = create[create.index('--') + 1:]
-        return command[len(RELAY):] if command[:len(RELAY)] == RELAY else command
+        if command[:len(RELAY)] != RELAY:
+            return command
+        command = command[len(RELAY):]
+        return command[1:] if command[:1] in (['--mirror-with-provider'], ['--mirror-only']) else command
 
     def test_offline_protected_arguments_precede_the_bypass_and_user_arguments(self):
         for yolo in ('', '1'):

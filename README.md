@@ -214,8 +214,9 @@ builds the image and exits without a session; setup uses this operation. With
 Codex arguments, it builds and then starts the session.
 
 The default-deny `.containerignore` admits only `Containerfile`,
-`.containerignore` and the two relay inputs `network/relay.py` and
-`network/mux.py`, which the image copies to `/opt/sandbox-egress/`. Git
+`.containerignore` and the three relay inputs `network/relay.py`,
+`network/mux.py` and `network/revisions.py`, which the image copies to
+`/opt/sandbox-egress/`. Git
 metadata, local configuration, state, credentials, the guard binary, policies,
 caches, tests, documentation, and other files are excluded, including nested
 and newly added files. Future local `COPY` or `ADD` inputs must be deliberately
@@ -298,7 +299,7 @@ The session receives `USER`, `EDITOR=nano` and `VISUAL=nano`, and by name
 `TERM`, `COLORTERM`, `LANG` and `LC_ALL` when set. Unrestricted sessions also
 receive `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` and their
 lowercase forms, run with `--init`, and see their container name as
-`CONTAINER_NAME`. In offline and provider sessions the confined guard plays the
+`CONTAINER_NAME`. In offline, mirror and provider sessions the confined guard plays the
 role of `--init`: Ctrl+C and the shutdown signals reach Codex, and the session
 ends with Codex's status. `CODEX_CONTAINER_ENV_VARS` lists further host variable names
 (separated by whitespace) to forward by name, never by value; an invalid name
@@ -398,7 +399,7 @@ with its storage when the session ends. Without images in the library, or with
   privilege is unsupported. The engine image declares these four capabilities
   (`SETUID`, `SETGID`, `SYS_CHROOT` and `CHOWN`) in its
   `io.containers.capabilities` label, so Podman starts the engine without a
-  capability error. An engine image built before `sandbox-ref-36` keeps its
+  capability error. An engine image built before `sandbox-ref-37` keeps its
   base's label, and Podman logs `Capabilities requested by user or image are
   not allowed by default` at each start. The message is harmless, because
   Podman keeps the engine's capabilities. Rerun
@@ -555,7 +556,8 @@ import the CAs that Windows trusts
 | --- | --- |
 | unset or empty | `provider`; without setup's saved provider settings the launch stops with setup guidance |
 | `offline` | Own loopback, pipes and connected socket pairs only |
-| `provider` | As offline, plus one preconnected channel to an exact-destination proxy |
+| `mirror` | As offline, plus one preconnected channel to the read-only dependency mirror |
+| `provider` | As offline, plus one preconnected channel to an exact-destination proxy and the dependency mirror |
 | `unrestricted` | Ordinary runtime networking |
 
 A session container engine ([Container tests](#container-tests)) shares the
@@ -563,12 +565,14 @@ session's network namespace, so its containers have the same access.
 
 First-run setup proposes `provider` and saves the selected mode for its managed
 launcher. Operators can explicitly choose `offline` for prepared restricted
-sessions or `unrestricted` for broad networking; commands that build the image
-also need `CODEX_CONTAINER_MAINTENANCE=1`. Restricted failures never fall back
-to unrestricted networking. Offline sessions cannot reach the OpenAI API.
+sessions, `mirror` for operator-approved read-only dependencies, or
+`unrestricted` for broad networking; commands that build the image also need
+`CODEX_CONTAINER_MAINTENANCE=1`. Restricted failures never fall back to
+unrestricted networking. Offline and mirror sessions cannot reach the OpenAI
+API.
 
 The restricted implementation is shared with `sandbox-container` and copied
-unchanged from its tag `sandbox-ref-36`; see
+unchanged from its tag `sandbox-ref-37`; see
 [docs/network-contract.md](docs/network-contract.md) and
 [network/README.md](network/README.md). Every agent container, in every mode,
 drops all capabilities, enables no-new-privileges and receives the memory, CPU
@@ -576,7 +580,7 @@ and process budgets.
 
 ### Restricted prerequisites
 
-`offline` and `provider` require:
+`offline`, `mirror` and `provider` require:
 
 - host Python 3 and a same-host Unix rootless Podman service (explicit
   `CONTAINER_HOST=unix:///...`) with Netavark and Podman ≥ 4.9;
@@ -588,6 +592,44 @@ and process budgets.
 
 Unsupported setups fail closed. SELinux and AppArmor stay active when enabled;
 their denials stop startup and are never disabled by the wrapper.
+
+### Dependency mirror
+
+`mirror` sessions, and `provider` sessions with active profiles, reach
+operator-approved read-only dependency repositories through the trusted mirror
+at `http://127.0.0.1:18081/mirror/`. The mirror opens verified HTTPS
+connections to each approved upstream; Codex and its tools get no direct route.
+Codex cannot reach the OpenAI API in `mirror` mode, as in `offline`: use
+`provider` for a Codex session that also needs dependencies, and `mirror` for
+builds and tests in `--container-shell`.
+
+Profiles live in a private library shared by every wrapper. The operator
+manages it from the host; `--container-mirror` must be the first argument:
+
+```bash
+codex-container --container-mirror add rocky9            # a profile of the release's catalog: rocky9 or al2023
+codex-container --container-mirror add ~/mirrors/x.json  # an operator profile, outside every workspace
+codex-container --container-mirror list
+codex-container --container-mirror verify [rocky9]       # check each upstream over trusted HTTPS
+codex-container --container-mirror remove rocky9
+```
+
+Profiles marked as defaults apply to every mirror-enabled session; a project
+selects other installed profiles in `.sandbox-mirrors.json` at its workspace
+root. The launcher writes the client settings for Maven, PyPI, npm, Cargo and
+Go, and DNF uses the local repository URL; see
+[docs/setup.md](docs/setup.md#dependency-mirror-profiles). A nested container
+or build step reaches the mirror with `--network=host`; with `--network=none`
+it cannot.
+
+Approved upstreams can see the requested paths, allowed read headers and
+timing. Only `offline` starts without any external channel, and setup asks to
+acknowledge this before it prepares `mirror` mode.
+
+Updating to `sandbox-ref-37` changes the multiplex protocol (`MUX_PROTOCOL`
+2) and the guard revision (`abi3-seccomp-mux-v2`). Rerun `codex-container
+--container-setup` with image refresh: stale images, guards and qualification
+reports fail closed before the session starts.
 
 ### Operator build inputs
 
@@ -624,7 +666,7 @@ CODEX_CONTAINER_NETWORK=offline bash ./codex-container.sh --container-qualify
 
 `--container-qualify` must be used alone. It is credential-free, uses fixed
 disposable controls and never runs an application command or grants image
-maintenance. Every ordinary `offline` or `provider` launch first runs the same
+maintenance. Every ordinary `offline`, `mirror` or `provider` launch first runs the same
 check and stops with `qualification-required` when the report is missing or
 stale. The report is bound to the boot, engine, backend and security policy,
 code and images, policy and profile, CA trust and hardening settings (agent
@@ -724,7 +766,7 @@ to an allowed host (`api.openai.com` for `openai-api`; `auth.openai.com`,
 attacker's key or account; only `offline` removes this. Provider-hosted tools, such as web search, run at the
 provider outside this boundary.
 
-**Notices.** In `offline` and `provider`, the wrapper passes a protected
+**Notices.** In `offline`, `mirror` and `provider`, the wrapper passes a protected
 `--no-daemon`, so Codex runs embedded without the `Running without the shared
 background server` notice. The shared background server cannot run under the
 guard, because it needs a Unix listener, and the protected `-c` overrides would
@@ -739,7 +781,7 @@ use `openai-account` or `openai-api-docs`.
 Codex's command sandbox cannot run under the guard. With Codex 0.169.0 the
 Bubblewrap path needs a Netlink socket to configure loopback in a new network
 namespace, which the guard denies, and the Landlock-only path refuses to run
-without Bubblewrap. In `offline` and `provider`, the wrapper therefore adds a
+without Bubblewrap. In `offline`, `mirror` and `provider`, the wrapper therefore adds a
 protected `--no-daemon -c sandbox_mode="danger-full-access"` before your
 arguments, so Codex runs embedded and executes commands without its inner
 sandbox. The guard stays the enforced
@@ -789,8 +831,8 @@ preferences and images are installed there, in `~/.local/lib/codex-container`.
 Its output leaves out the Linux shell guidance; the entry prints how to start
 sessions.
 Setup finds the machine's own Podman service, so it offers provider
-networking, the default, with the account or API method, and offline and
-unrestricted networking, as on Linux.
+networking, the default, with the account or API method, and offline, mirror
+and unrestricted networking, as on Linux.
 
 With the account method, setup offers to run `codex login --device-auth` in the
 machine. Open the printed URL in a Windows browser, sign in and enter the code
@@ -838,11 +880,11 @@ process budget uses the process rlimit, as the launch notices state (see
 Codex's own sandbox behaves as on Linux
 ([Codex's own sandbox](#codexs-own-sandbox)): in `unrestricted` it runs inside
 the machine's rootless engine and denies workspace writes under its default
-policy, and in `offline` and `provider` the guard replaces it.
+policy, and in `offline`, `mirror` and `provider` the guard replaces it.
 
 | Variable | Meaning |
 | --- | --- |
-| `CODEX_CONTAINER_NETWORK` | `provider`, `offline` or `unrestricted` for one launch (default: the mode setup saved); a restricted mode needs a setup that prepared it |
+| `CODEX_CONTAINER_NETWORK` | `provider`, `offline`, `mirror` or `unrestricted` for one launch (default: the mode setup saved); a restricted mode needs a setup that prepared it |
 | `CODEX_CONTAINER_WSL_DISTRO` | WSL distribution (default `podman-machine-default`) |
 | `CODEX_CONTAINER_WSL_USER` | user in the distribution (default `user`) |
 | `CODEX_CONTAINER_WSL_INSTALLATION` | absolute installation path in the distribution, when setup used another one |
@@ -947,6 +989,13 @@ codex-container --container-toolchain list
   adds to the machine (see [Trusting a host CA on Windows](#trusting-a-host-ca-on-windows)).
   The entry forwards no Windows proxy variable, so `add` downloads without an
   explicit HTTP proxy; pulls follow the machine's Podman configuration.
+
+[Dependency mirror](#dependency-mirror) profiles work the same way:
+`codex-container --container-mirror add C:\Users\me\mirrors\x.json` reads an
+operator profile from a local Windows drive outside the workspace, the widened
+worktree, the state and the entry directories, and installs it in the
+library inside the machine, `~/.local/share/sandbox-mirrors` of the machine
+user.
 
 ### Install as a command
 

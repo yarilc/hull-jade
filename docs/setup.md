@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `sandbox-container` at tag `sandbox-ref-36`
+It is copied unchanged from `sandbox-container` at tag `sandbox-ref-37`
 (`setup/`); Codex values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
@@ -25,15 +25,23 @@ with account authentication, shared state,
 ordinary Codex approvals, current workspace only and CA trust off.
 Accept defaults with Enter; invalid choices are requested again. Existing saved
 choices are offered for review on rerun, including a previously selected offline
-mode. The managed launcher applies the saved network choice. A direct
+or mirror mode. The managed launcher applies the saved network choice. A direct
 invocation with `CODEX_CONTAINER_NETWORK` unset or empty selects `provider`;
 without a protected installation or the saved provider settings it stops with
 setup guidance before engine queries or state creation. Setup is never started
 automatically. An explicit empty network override on a managed invocation also
 selects `provider`, never the saved mode; remove the override to use the saved
-choice. Offline mode cannot reach the OpenAI API.
+choice. Offline and mirror modes cannot reach the OpenAI API.
 
-Offline and provider networking need a same-host Unix Podman service. Before
+Network access also offers `mirror`, for operator-approved read-only
+dependencies through the trusted mirror ([Dependency mirror
+profiles](#dependency-mirror-profiles)). It asks for no authentication, and
+setup first asks to acknowledge that approved mirror upstreams can see the
+requested paths and timing; declining offers the network choices again. Mirror
+and provider setup prepare the egress service with the protected mirror catalog
+and its trust and qualification inputs.
+
+Offline, mirror and provider networking need a same-host Unix Podman service. Before
 the network question, setup checks, without changing
 anything, whether a service answers at `CONTAINER_HOST`, at the saved endpoint
 or at the default endpoint. It also checks whether a usable systemd user manager
@@ -50,7 +58,7 @@ succeeds, setup offers only unrestricted networking:
 - it saves the local engine as the launch endpoint;
 - it skips the endpoint question.
 
-A saved offline or provider mode is never changed silently: setup states that
+A saved offline, mirror or provider mode is never changed silently: setup states that
 it cannot be kept and asks for the same confirmation. Declining ends setup
 without changes. To keep a restricted mode, make a service available first,
 then rerun setup:
@@ -264,6 +272,105 @@ and `setdomainname` are always allowed, so nested containers get their own host
 name. The profile is written to `launcher/engine/seccomp.json` in the release,
 and its SHA-256 is saved with the engine image ID; a changed host default
 therefore gives a new profile and a new qualification identity.
+
+`sandbox-ref-37` moved the egress transport to multiplex protocol 2 and the
+guard to revision `abi3-seccomp-mux-v2`, and the runtime image now also copies
+`network/revisions.py`. After updating, rerun setup with image refresh: a
+stale runtime or proxy image, guard or qualification report fails closed
+before the session starts.
+
+### Dependency mirror profiles
+
+Manage profiles from the host with `--container-mirror list`,
+`--container-mirror add <name|profile.json>`, `--container-mirror remove <name>`
+and `--container-mirror verify [<name>]`. Verification uses the trusted HTTPS
+and address checks and reports the result for each upstream. The private library is shared across
+wrappers at `${XDG_DATA_HOME:-$HOME/.local/share}/sandbox-mirrors`. On Windows
+the managed launcher uses that directory inside Podman Machine. A catalog
+name refers to a profile under the protected release's `setup/mirror-catalog/`.
+
+An operator file uses JSON with `schema` set to `1`, a `name`, a `revision`,
+a Boolean `default` and an `upstreams` array. Each upstream has an `id`, an
+`ecosystem` and an HTTPS `base_url` directory prefix. A LAN repository also
+lists its approved IP `addresses`. A Go upstream names its approved
+`module_prefixes`. A split repository can also list `artifact_bases`. Each
+entry names one HTTPS `base_url` and can declare its own LAN `addresses`.
+On native Linux and standalone WSL, keep these files in native protected
+storage outside the workspace and state mounts, including the parent workspace
+when worktree scope is selected. Through the Windows entry, operator profile
+files may also live on a local Windows drive outside the workspace, widened
+worktree, state and Windows entry directories; the installed library itself
+always stays in protected native storage inside the Podman machine. A profile
+contains only routing information.
+
+In a mirror-enabled session, installed profiles marked as defaults are
+selected in name order. A project can select other installed profiles in
+`.sandbox-mirrors.json` at its workspace root. The file contains a single
+`profiles` array. Selections from the file follow its array order, with
+matching default toolchain declarations appended in toolchain name order.
+The launcher keeps the first occurrence of each name, warns about unknown
+names and reports the selected revisions. Edits apply to subsequent sessions.
+
+For DNF, configure a scenario repository with `baseurl` pointing to the
+active local mirror URL and `gpgcheck=1`. Set `gpgkey` to the distribution or
+operator signing key already trusted inside the target. Enable
+`repo_gpgcheck=1` for repositories that publish signed metadata. Use only the
+scenario repositories during the test. For example:
+
+```ini
+[scenario-rocky]
+name=Rocky Linux 9 BaseOS through the dependency mirror
+baseurl=http://127.0.0.1:18081/mirror/rocky9/baseos/
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9
+```
+
+Run `dnf --disablerepo='*' --enablerepo=scenario-rocky --refresh makecache`,
+then use the same repository selection for package installation. A nested
+Podman container or build step joins this session's network namespace with
+`--network=host` and uses its already registered images with `--pull=never`.
+For a split RPM repository, append the entire upstream base path to the
+mirror URL. This keeps relative RPM paths inside the same local upstream
+route while allowing only approved upstream artifact prefixes.
+
+The catalog ships Rocky Linux 9 x86_64 BaseOS, AppStream and Extras under
+`rocky9`. The `al2023` profile covers Amazon Linux `2023.12.20261120` on
+x86_64. After installing it, use the `core` local route and append the
+`/al2023/core/guids/<guid>/x86_64/` path from its catalog `base_url`.
+When reviewing a new AL2023 release, retrieve its `mirror.list` for the
+specific release and architecture, review the direct HTTPS prefix and the
+linked RPM prefix, then update the catalog and test DNF and signatures with
+that release. The runtime reads the pinned prefixes in the catalog.
+
+The end-to-end DNF, Molecule and signed-package checks of the mirror are
+reference-only: `sandbox-container` runs them, and its `tools/mirror-validate.sh`
+and `tools/mirror-validate.ps1` run the mirror checks against this checkout.
+
+With an active Maven upstream, the launcher sets Maven 3.9's `MAVEN_ARGS`
+to the generated settings path. To select it explicitly, pass
+`mvn --settings /opt/sandbox-egress/client/maven-settings.xml`. The settings
+apply to dependency and plugin repositories for the Maven invocation.
+
+For PyPI, use the index origin root as `base_url` and approve any separate
+wheel or source-distribution prefixes under `artifact_bases`. The launcher
+sets `PIP_INDEX_URL` to the local `/simple/` route. The mirror preserves the
+hashes and metadata attributes the client needs to verify and select files.
+
+For npm, the launcher sets `npm_config_registry` and disables automatic
+audit requests. Approve any separate tarball origin under `artifact_bases`.
+Use a lockfile generated with the active mirror settings, or a lockfile whose
+resolved URLs already point within its approved routes. Rejecting registry
+write requests is part of the mirror policy.
+
+For Cargo, use `cargo --config /opt/sandbox-egress/client/cargo.toml fetch`.
+The generated file selects the approved sparse index and replaces the default
+crates.io source. Approve the crate download prefix under `artifact_bases`.
+
+For Go, the generated environment uses one `GOPROXY` URL, with the checksum
+database enabled. Approve module prefixes in the Go upstream's operator
+profile. A Go proxy must serve the matching `/sumdb/sum.golang.org/` protocol
+for public module checksum verification. `probe_path` can select a small
+approved verification index when a registry lacks the default sample.
 
 ## Managed installation and launch
 
@@ -579,7 +686,7 @@ subreaper to collect their own orphaned descendants without leaving zombies.
 
 Codex's command sandbox cannot start under the guard (Bubblewrap needs a
 Netlink socket that the guard denies; the Landlock-only path refuses to run).
-Managed and direct `offline` and `provider` launches therefore add a protected
+Managed and direct `offline`, `mirror` and `provider` launches therefore add a protected
 `-c sandbox_mode="danger-full-access"` before your arguments; the guard,
 network mode, read-only image root and capability drop remain the enforced
 boundary. A later `--sandbox` or `-c sandbox_mode=...` is your explicit choice

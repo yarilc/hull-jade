@@ -1701,3 +1701,158 @@ case, the refusal of saved delegation by the bootstrap, and a passing
 
 The installed launcher core, setup and guard change, and setup builds the
 engine image, so installations rerun `--container-setup`.
+
+## Adoption of `sandbox-ref-37`: 2026-11-30
+
+Change `adopt-sandbox-ref-37`, from `sandbox-ref-36`. It takes in the
+reference's `add-read-only-dependency-mirror`,
+`fix-mirror-build-context-and-windows-profiles`,
+`fix-mirror-python39-verify-and-wrapper-test` and
+`declare-engine-image-capabilities`:
+- the read-only dependency mirror: `mirror` mode, `/mirror/` beside CONNECT in
+  `provider` mode, `--container-mirror` with the `rocky9` and `al2023` catalog
+  and custom profiles, and `.sandbox-mirrors.json`;
+- mux protocol 2 (`MUX_PROTOCOL = 2`) and guard revision
+  `abi3-seccomp-mux-v2`, both in `network/revisions.py`, which the relay now
+  imports.
+
+Copied from `sandbox-container` tag `sandbox-ref-37` (commit `be37568`):
+- updated: `launcher/core.sh`, `launcher/windows/core.ps1`,
+  `network/.containerignore`, `network/Containerfile`, `network/README.md`,
+  `network/control.py`, `network/guard.c`, `network/mux.py`,
+  `network/policy.py`, `network/proxy.py`, `network/qualification_probe.py`,
+  `network/qualification_proxy.py`, `network/qualification_records.py`,
+  `network/qualify.py`, `network/relay.py`, `network/revisions.py`,
+  `network/session.py`, `setup/common.py`, `setup/launch.py`,
+  `setup/setup.py`, `setup/smoke.py`, `setup/toolchains.py`,
+  `tests/mux_fault_boundary.py`, `tests/test_alignment.py`,
+  `tests/test_guard.py`, `tests/test_launcher.py`, `tests/test_mux.py`,
+  `tests/test_network_policy.py`, `tests/test_qualification.py`,
+  `tests/test_session.py`, `tests/test_setup.py`, `tests/test_toolchains.py`
+  and `tests/windows/shim_tests.ps1`;
+- added: `network/mirror.py`, `network/mirror_cache.py`,
+  `network/mirror_metadata.py`, `network/mirror_policy.py`,
+  `network/mirror_settings.py`, `setup/mirrors.py`,
+  `setup/mirror-catalog/al2023.json`, `setup/mirror-catalog/rocky9.json`,
+  `tests/test_dependency_mirror.py` and `tests/test_mirror_profiles.py`.
+
+The `tests/test_reference_copy.py` manifest moved to the tag
+(`be3756828e78aef03770ad8ad9d273051bfe2311`). The thin Windows entry and
+`.gitattributes` are unchanged.
+
+Codex's own changes:
+- the runtime image's build context: `Containerfile` copies
+  `network/revisions.py` beside `relay.py` and `mux.py`, and `.containerignore`
+  admits it;
+- `tests/test_image_pins.py`: the build-context case expects the third relay
+  input, and the reference's `BuildContextTests` with its helpers check that
+  every copied Python file's local imports are copied and admitted. With the
+  old `COPY` line in a scratch copy it fails with
+  `network/mux.py imports uncopied local module revisions`;
+- `tests/test_runtime.py`: the build-context case places and expects
+  `network/revisions.py`;
+- `tests/test_network_runtime.py`: the fixture installation gets
+  `setup/mirrors.py` and `setup/mirror-catalog/`, and the protocol readiness
+  case replaces ` mux=2` with ` mux=1`;
+- `tests/test_setup_runtime.py` and `tests/test_setup_wrapper.py`: the
+  `mirror` questionnaire (authentication only in `provider` and
+  `unrestricted`, the mirror acknowledgement, the egress runtime directory in
+  `mirror` and `provider`), the `abi3-seccomp-mux-v2` revision, the historical
+  readiness line without ` tls={ENFORCEMENT}`, a saved `mirror` mode and the
+  four-mode refusal message;
+- `tests/test_wrapper.py`: `tail()` skips the relay's leading
+  `--mirror-with-provider` or `--mirror-only` switch, so the four provider
+  cases compare Codex's arguments again. Without it they failed on the switch;
+- `tests/run-runtime.sh`: `--shared` gains `test_dependency_mirror` and
+  `test_mirror_profiles`, so it still runs every shared module except
+  `test_setup`;
+- `README.md`, `docs/setup.md`, `AGENTS.md` and `docs/network-contract.md`:
+  the mirror mode and library, the client settings, the request-visibility
+  notice, the image refresh for mux protocol 2, the three relay inputs and the
+  parity row.
+
+### Working session
+
+Guarded Linux/WSL2 session: `CONTAINER_HOST=tcp://127.0.0.1:2375`, Podman
+client 4.3.1 against server 6.2.0, rootless `cgroupfs`, kernel
+`6.6.87.2-microsoft-standard-WSL2`, host Python 3.11.2, OpenSpec 2.0.0. The
+workspace is drvfs (mode 777), and `$HOME` and `/tmp` are `noexec`. Host unit
+runs used `SANDBOX_TEST_TMPDIR` on a new workspace directory. Container sweeps
+ran offline with the checkout at its own path, `--userns=keep-id`, and a
+private executable `0700` tmpfs as `SANDBOX_TEST_TMPDIR` and `HOME`.
+
+| Check | Result |
+| --- | --- |
+| Host Python 3.11.2, from `tests/`: `test_reference_copy`, `test_alignment`, `test_image_pins`, `test_dependency_mirror` | Passed: 57 tests (5, 21, 9 and 22), the npm install case and `BuildContextTests` included. The dotted `tests.` form cannot import `sandbox_profile`, on `main` too |
+| Host Python 3.11.2: `test_mirror_profiles` | 14 tests, 1 failure and 7 errors, all "Unsafe protected path": the drvfs workspace refuses `chmod`, as recorded for `test_toolchains` and `test_wrapper` in the `sandbox-ref-36` adoption. Passed in both container sweeps |
+| `localhost/docgen:1.0.0` (`3c88e2a8b4e7`, Python 3.12.3): `python3 -B -m unittest discover -s tests` | 629 tests, 86 skipped, 2 errors. The errors are `test_alignment.LineEndings`, because the image has no `git`; they passed on the host. Skips: `test_runtime` 21, `test_network_runtime` 27, `test_guard` 24, `test_qualification` 8, `test_setup_runtime` 2, and one each in `test_alignment`, `test_dependency_mirror` (no npm), `test_network_feasibility` and `test_reference_copy` |
+| Rocky Linux 9 (`c7307cfbcff9`, Python 3.9.25): `test_mirror_profiles`, `test_dependency_mirror` (`RequestTests`, `UpstreamTests`, `VerifiedUpstreamTests`, `CacheTests`), `test_setup`, `test_setup_wrapper`, `test_wrapper`, `test_toolchains`, `test_engine`, `test_image_pins` | Passed: 246 tests (14, 20, 94, 9, 12, 68, 20 and 9), none skipped |
+| `bash -n codex-container.sh launcher/core.sh agent/launcher.sh tests/run-runtime.sh`, `py_compile` of the changed test modules, `git diff --check`, `openspec validate adopt-sandbox-ref-37 --strict` | Passed |
+| Scratch archive of `adopt-sandbox-ref-37`, then `openspec validate --specs` and `--specs --strict` | Merged `+14, ~22, -0`; all 13 specs passed. With `--strict`: 0 errors and the 23 long-requirement warnings of `main`, which flag the same 8 specs as on `main`; the new `dependency-mirror` passes. The archive's spec sync matched the CLI's merge |
+| `bash tests/run-runtime.sh --shared` | Unavailable in the session: `localhost/codex-cli:latest` is absent and the session has no network to build it. The shared modules passed in the unit runs above |
+| `bash tests/run-runtime.sh --setup` | Unavailable (no runtime image). `test_setup` passed in discovery and on Python 3.9.25 |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable (no runtime image); the module skipped in discovery |
+| `bash tests/run-runtime.sh --qualification` | Unavailable (`localhost/codex-cli:latest` and `localhost/codex-guard-toolchain:development` absent); the contract cases passed in discovery |
+| `bash tests/run-runtime.sh --wrapper` | Unavailable (no runtime image). `test_wrapper`, `test_setup_wrapper` and `test_launcher` passed in discovery, and the first two on Python 3.9.25 |
+| `bash tests/run-runtime.sh` | Unavailable (no runtime image); `test_runtime` skipped in discovery |
+| `bash tests/run-runtime.sh --network-policy` | Unavailable (no runtime image); `test_network_policy` passed in discovery |
+| `bash tests/run-runtime.sh --mux` | Unavailable (no runtime image); `test_mux` passed in discovery |
+| `bash tests/run-runtime.sh --guard` | Unavailable (no guard toolchain image); `test_guard` skipped in discovery |
+| `bash tests/run-runtime.sh --network` | Unavailable (no runtime image); `test_network_runtime` skipped in discovery |
+| `tools/shellcheck.sh`, `tools/powershell.sh` | Unavailable: the tool images are absent, and the session has no `shellcheck` or `pwsh` |
+| `tools/mirror-validate.sh`, `tools/mirror-validate.ps1`, `tools/windows-validate.ps1` | Unavailable: they need the runtime images, network access to the mirror upstreams, or a Windows host |
+
+On Python 3.9, `test_dependency_mirror.ConfinedTransportTests` cannot run. It
+drives the relay and the mux, and the mux's `asyncio.timeout` needs Python 3.11
+(`network/mux.py` uses it on `main` too). The readiness wait times out, and
+Python 3.9's executor shutdown then waits without bound for the thread blocked
+on the readiness pipe: the first sweep stalled there. The reference's own
+Python 3.9 sweep runs the same four classes. The relay and the mux run only in
+the images: the runtime image's Debian bookworm Python is 3.11, and the egress
+image is the official Python image. `ConfinedTransportTests` passed on the host
+and in `docgen`.
+
+### Reference evidence for `sandbox-ref-37`
+
+From the `sandbox-container` records "Reference tag `sandbox-ref-37`" and
+"Dependency mirror delta validation scripts", at `be37568`:
+- native Rocky Linux 9 (`tnetlabadm001`, Python 3.9.25, Podman 5.8.0):
+  `tools/mirror-validate.sh` 22 passed, 0 failed, 0 skipped, and
+  `tools/shellcheck.sh` and `tools/powershell.sh` passed;
+- WSL: `tools/mirror-validate.sh` 21 passed, 0 failed, 1 skipped;
+- Windows PowerShell 7.7.0 Core: `tools/mirror-validate.ps1` 23 passed,
+  0 failed, 1 skipped;
+- still pending in the reference: the runner modes at `sandbox-ref-37` on both
+  hosts, and Windows PowerShell 5.1.
+
+### Finding for the reference
+
+`core_build_inputs_hash` in the shared `launcher/core.sh` (line 799) hashes
+`Containerfile`, `.containerignore`, `network/relay.py` and `network/mux.py`,
+but not `network/revisions.py`, which the runtime image copies since this
+adoption. A later release that changes only `network/revisions.py` would leave
+an old runtime image labelled current. It has no effect at `sandbox-ref-37`:
+the `Containerfile` and `network/mux.py` change too, so the hash changes. The
+file is shared, so the fix belongs in `sandbox-container` under a new tag; it is
+not changed here.
+
+### Follow-up after closure
+
+- On WSL or the native Linux host, after `codex-container --container-setup`
+  with image refresh, from `sandbox-container`:
+  `bash tools/adoption-run.sh /mnt/d/Workspace/sandboxes/codex-container sandbox-ref-36 sandbox-ref-37`
+  (on a native clone, its own path): pending.
+- On WSL and on native Rocky Linux 9, from `sandbox-container`:
+  `bash tools/mirror-validate.sh ../codex-container`, provider and `/mirror/`
+  coexistence included: pending.
+- From `sandbox-container`, on a host with the tool images:
+  `bash tools/shellcheck.sh ../codex-container` and
+  `bash tools/powershell.sh ../codex-container`: pending.
+- On a Windows host, after `.\codex-container.ps1 --container-setup` with
+  image refresh, from `sandbox-container`:
+  `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>` on Windows
+  PowerShell 5.1, and `.\tools\mirror-validate.ps1 -Checkout <the Windows checkout>`
+  on Windows PowerShell 5.1 and PowerShell 7: pending.
+
+Mux protocol 2 and the guard revision changed, so installations rerun
+`--container-setup` with image refresh.
