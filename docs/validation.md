@@ -1856,3 +1856,55 @@ not changed here.
 
 Mux protocol 2 and the guard revision changed, so installations rerun
 `--container-setup` with image refresh.
+
+## Hashing the relay revision module and naming `mirror` (`complete-sandbox-ref-37-alignment`): 2026-11-30
+
+The change closes two gaps of the `sandbox-ref-37` adoption.
+
+- **Staleness hash:** the shared core's fixed `build-inputs-hash` list names
+  `Containerfile`, `.containerignore`, `network/relay.py` and `network/mux.py`,
+  but the runtime image also copies `network/revisions.py`. Codex's agent part
+  now has an `agent_build_args` hook that declares the revision module as an
+  agent build input, as Pi's does.
+- **Mode lists:** the spec requirements that enumerate the restricted modes now
+  name `mirror`: the immutable runtime image identity, proxy image acquisition,
+  local qualification, the restricted environment, shell mode, and Codex's
+  native sandbox override and protected arguments. The build-context
+  requirement names the revision module, and the `network-egress` purpose names
+  the dependency mirror mode. The behavior comes from the shared core, which
+  treats every mode but `unrestricted` as restricted.
+
+`tests/test_wrapper.py` computes the expected label with the revision input.
+It also adds:
+- a case where changing only `network/revisions.py` refuses the image as stale
+  with rebuild guidance, before any `create`, `build` or `pull`;
+- a `mirror` case: the relay's `--mirror-only` switch, `--no-daemon` and the
+  sandbox override without the provider-only overrides, and no
+  `OPENAI_API_KEY`;
+- `mirror` in the restricted shell case.
+
+Same session and sweep setup as the `sandbox-ref-37` adoption above.
+
+| Check | Result |
+| --- | --- |
+| Host Python 3.11.2, from `tests/`: `test_alignment`, `test_reference_copy`, `test_image_pins` | Passed: 35 tests (21, 5 and 9) |
+| `localhost/docgen:1.0.0` (Python 3.12.3): `test_wrapper` | Passed: 14 tests, the two new cases included |
+| `localhost/docgen:1.0.0`: `test_launcher`, `test_setup_wrapper` | Passed: 124 tests |
+| Rocky Linux 9 (`c7307cfbcff9`, Python 3.9.25): `test_wrapper`, `test_setup_wrapper` | Passed: 23 tests, none skipped |
+| Mutation in a scratch copy: hook removed and the expected label without the revision input | `test_revision_input_change_requires_runtime_image_rebuild` failed: the launch after the change exited 0 instead of 1 |
+| `bash -n codex-container.sh agent/launcher.sh launcher/core.sh`, `py_compile tests/test_wrapper.py`, `git diff --check`, `openspec validate complete-sandbox-ref-37-alignment --strict` | Passed |
+| Scratch archive, then `openspec validate --specs` and `--specs --strict` | Merged `+0, ~9, -0`; all 13 specs passed. With `--strict`: 0 errors and the 23 warnings of `main` |
+| `test_wrapper` on the host | Not run: the drvfs workspace refuses `chmod`, as recorded for the `sandbox-ref-36` adoption |
+| Runner modes, ShellCheck, PSScriptAnalyzer | Unavailable, for the reasons recorded in the `sandbox-ref-37` adoption above |
+
+The reference's `core_build_inputs_hash` still omits `network/revisions.py`
+for wrappers without such a hook. The fix belongs in `sandbox-container` under
+a new tag; the core skips duplicate inputs, so Codex's hook stays correct after
+it.
+
+Follow-up after closure:
+
+- On WSL or the native Linux host, after `codex-container --container-setup`
+  with image refresh, from `sandbox-container`:
+  `bash tools/adoption-run.sh /mnt/d/Workspace/sandboxes/codex-container sandbox-ref-36 sandbox-ref-37`,
+  with the runtime image built with the revision input in its label: pending.

@@ -206,7 +206,8 @@ runtime network filtering.
 A build pulls the exact `FROM` base first and then runs with `--pull=never`
 and the docker format, without a timeout. Every image carries a
 `build-inputs-hash` label over its build inputs (`Containerfile`,
-`.containerignore`, `network/relay.py`, `network/mux.py`); a launch refuses an
+`.containerignore`, `network/relay.py`, `network/mux.py` and
+`network/revisions.py`, which Codex's build hook adds); a launch refuses an
 image built from other inputs and names the rebuild command.
 `--container-build` without Codex arguments, also together with
 `--container-git-worktree` or `--container-shell`, validates every setting,
@@ -1443,9 +1444,10 @@ reference repository `sandbox-container` and are shared with the Claude,
 Antigravity, OpenCode and Pi wrappers. They contain no Codex-specific names.
 `launcher/core.sh` is the whole launcher: `codex-container.sh` is the thin
 entry script every wrapper shares, and `agent/launcher.sh` holds the profile
-values the core needs plus Codex's three hooks. They document `CODEX_YOLO` and
-turn it into `--yolo`, and add the protected Codex arguments: in offline and
-provider sessions `--no-daemon -c sandbox_mode="danger-full-access"`, and in
+values the core needs plus Codex's four hooks. They document `CODEX_YOLO` and
+turn it into `--yolo`, add `network/revisions.py` to the runtime image's build
+inputs, and add the protected Codex arguments: in offline, mirror and provider
+sessions `--no-daemon -c sandbox_mode="danger-full-access"`, and in
 provider sessions also the `-c` overrides that disable optional traffic
 (`docs/launcher-contract.md` in `sandbox-container`). The shared launcher tests
 (`tests/test_launcher.py`, with the fake engine `tests/fake_podman.py`) run the

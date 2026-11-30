@@ -30,6 +30,8 @@ PROVIDER_ONLY = ['-c', 'check_for_update_on_startup=false', '-c', 'analytics.ena
                  '-c', 'features.apps=false', '-c', 'features.plugins=false',
                  '-c', 'features.remote_plugin=false', '-c', 'features.plugin_discovery_prefetch=false']
 RELAY = ['/usr/bin/python3', '-I', '/opt/sandbox-egress/relay.py']
+# Codex's build hook adds the relay's revision module to the core's fixed inputs.
+LABEL_INPUTS = ('network/revisions.py',)
 BYPASS = '--yolo'
 TRUE = ('1', 'true', 'TrUe', 'yes', 'YeS')
 FALSE = ('', '0', 'false', 'FaLsE', 'no', 'nO')
@@ -50,7 +52,7 @@ class WrapperTests(unittest.TestCase):
         self.log = self.base / 'calls.jsonl'
         self.env = {'PATH': str(self.bin) + ':' + os.environ['PATH'], 'HOME': str(self.base / 'host-home'),
                     'CODEX_CONTAINER_NETWORK': 'unrestricted', 'CODEX_CONTAINER_MAINTENANCE': '1',
-                    'FAKE_LABEL_HASH': build_inputs_hash(ROOT), 'FAKE_LOG': str(self.log)}
+                    'FAKE_LABEL_HASH': build_inputs_hash(ROOT, LABEL_INPUTS), 'FAKE_LOG': str(self.log)}
 
     def run_wrapper(self, *args, wrapper=WRAPPER, **env):
         self.log.unlink(missing_ok=True)
@@ -153,9 +155,24 @@ class WrapperTests(unittest.TestCase):
         self.assertEqual(create[create.index('--entrypoint') + 1], '/bin/bash')
         self.assertEqual(self.command(create), ['-c', 'echo ok'])
 
+    def test_revision_input_change_requires_runtime_image_rebuild(self):
+        # The runtime image copies network/revisions.py, so a change to it alone
+        # makes the image stale.
+        wrapper = synthetic_install(self.base, ROOT, WRAPPER.name)
+        result = self.run_wrapper('exec', 'x', wrapper=wrapper)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        with (wrapper.parent / 'network/revisions.py').open('a') as file:
+            file.write('\n# Different runtime input\n')
+        result = self.run_wrapper('exec', 'x', wrapper=wrapper)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('is stale for the current build inputs', result.stderr)
+        self.assertIn('--container-build', result.stderr)
+        self.assertFalse(any(call[0] in ('create', 'build', 'pull') for call in self.calls()))
+
 
 class RestrictedTests(WrapperTests):
-    """Offline and provider sessions through a synthetic installation (argument instrumentation only)."""
+    """Offline, mirror and provider sessions through a synthetic installation (argument instrumentation only)."""
     def setUp(self):
         super().setUp()
         self.wrapper = synthetic_install(self.base, ROOT, WRAPPER.name)
@@ -175,6 +192,11 @@ class RestrictedTests(WrapperTests):
         return self.run_wrapper(*args, wrapper=self.wrapper, CODEX_CONTAINER_NETWORK='provider',
                                 CODEX_CONTAINER_NETWORK_PROFILE=profile,
                                 CODEX_CONTAINER_NETWORK_POLICY=str(self.policy),
+                                CODEX_CONTAINER_NETWORK_RUNTIME_DIR=str(self.runtime),
+                                CODEX_CONTAINER_EGRESS_IMAGE='sha256:' + 'e' * 64, **(self.restricted | env))
+
+    def run_mirror(self, *args, **env):
+        return self.run_wrapper(*args, wrapper=self.wrapper, CODEX_CONTAINER_NETWORK='mirror',
                                 CODEX_CONTAINER_NETWORK_RUNTIME_DIR=str(self.runtime),
                                 CODEX_CONTAINER_EGRESS_IMAGE='sha256:' + 'e' * 64, **(self.restricted | env))
 
@@ -213,6 +235,19 @@ class RestrictedTests(WrapperTests):
                 self.assertEqual('OPENAI_API_KEY' in self.environment(create), profile != 'openai-account')
                 self.assertNotIn('host-key', ' '.join(create))
 
+    def test_mirror_protected_arguments_without_provider_overrides(self):
+        for yolo in ('', '1'):
+            with self.subTest(yolo=yolo):
+                result = self.run_mirror('exec', 'x', CODEX_YOLO=yolo)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                create = self.agent_create()
+                command = create[create.index('--') + 1:]
+                self.assertEqual(command[:len(RELAY) + 1], [*RELAY, '--mirror-only'])
+                self.assertEqual(self.tail(create), [EXEC, *RESTRICTED, *([BYPASS] if yolo else []), 'exec', 'x'])
+                self.assertFalse(any(a.startswith('check_for_update') or a.startswith('analytics.') for a in create))
+                self.assertNotIn('OPENAI_API_KEY', self.environment(create))
+                self.assertNotIn('host-key', ' '.join(create))
+
     def test_operator_profile_follows_its_authentication_method(self):
         value = json.loads(self.policy.read_text())
         base = value['profiles']['openai-api']
@@ -230,7 +265,7 @@ class RestrictedTests(WrapperTests):
         self.assertIn('OPENAI_API_KEY', result.stderr)
 
     def test_restricted_shell_receives_no_codex_arguments(self):
-        for run in (self.run_offline, self.run_provider):
+        for run in (self.run_offline, self.run_mirror, self.run_provider):
             with self.subTest(mode=run.__name__):
                 result = run('--container-shell', '-c', 'echo ok', CODEX_YOLO='1')
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -255,6 +290,7 @@ class RestrictedTests(WrapperTests):
     test_unrestricted_codex_keeps_its_own_sandbox = None
     test_unrestricted_api_key_only_by_explicit_name = None
     test_shell_mode_receives_no_codex_arguments = None
+    test_revision_input_change_requires_runtime_image_rebuild = None
 
 
 if __name__ == '__main__':

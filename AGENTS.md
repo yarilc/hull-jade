@@ -4,8 +4,9 @@
 
 - `codex-container.sh` is the thin entry script, identical in every wrapper:
   it sources the shared launcher core `launcher/core.sh` with Codex's agent
-  part `agent/launcher.sh` (profile values and three hooks: the `CODEX_YOLO`
-  help, the `--yolo` approval bypass and the protected Codex arguments). The
+  part `agent/launcher.sh` (profile values and four hooks: the `CODEX_YOLO`
+  help, the `--yolo` approval bypass, the protected Codex arguments and the
+  build input `network/revisions.py`, which the core's fixed list omits). The
   core owns argument parsing, mounts, user mapping, Podman checks and the
   session lifecycle; `docs/launcher-contract.md` in `sandbox-container` is its
   contract.
