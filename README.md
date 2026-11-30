@@ -400,7 +400,7 @@ with its storage when the session ends. Without images in the library, or with
   privilege is unsupported. The engine image declares these four capabilities
   (`SETUID`, `SETGID`, `SYS_CHROOT` and `CHOWN`) in its
   `io.containers.capabilities` label, so Podman starts the engine without a
-  capability error. An engine image built before `sandbox-ref-37` keeps its
+  capability error. An engine image built before `sandbox-ref-38` keeps its
   base's label, and Podman logs `Capabilities requested by user or image are
   not allowed by default` at each start. The message is harmless, because
   Podman keeps the engine's capabilities. Rerun
@@ -573,7 +573,7 @@ unrestricted networking. Offline and mirror sessions cannot reach the OpenAI
 API.
 
 The restricted implementation is shared with `sandbox-container` and copied
-unchanged from its tag `sandbox-ref-37`; see
+unchanged from its tag `sandbox-ref-38`; see
 [docs/network-contract.md](docs/network-contract.md) and
 [network/README.md](network/README.md). Every agent container, in every mode,
 drops all capabilities, enables no-new-privileges and receives the memory, CPU
@@ -608,7 +608,7 @@ Profiles live in a private library shared by every wrapper. The operator
 manages it from the host; `--container-mirror` must be the first argument:
 
 ```bash
-codex-container --container-mirror add rocky9            # a profile of the release's catalog: rocky9 or al2023
+codex-container --container-mirror add rocky9            # catalog: rocky9, al2023, maven-central, pypi, npm, crates-io
 codex-container --container-mirror add ~/mirrors/x.json  # an operator profile, outside every workspace
 codex-container --container-mirror list
 codex-container --container-mirror verify [rocky9]       # check each upstream over trusted HTTPS
@@ -627,7 +627,7 @@ Approved upstreams can see the requested paths, allowed read headers and
 timing. Only `offline` starts without any external channel, and setup asks to
 acknowledge this before it prepares `mirror` mode.
 
-Updating to `sandbox-ref-37` changes the multiplex protocol (`MUX_PROTOCOL`
+Updating to `sandbox-ref-38` changes the multiplex protocol (`MUX_PROTOCOL`
 2) and the guard revision (`abi3-seccomp-mux-v2`). Rerun `codex-container
 --container-setup` with image refresh: stale images, guards and qualification
 reports fail closed before the session starts.

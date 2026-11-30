@@ -47,7 +47,7 @@
 `test_network_feasibility.py`, `test_engine.py`, `test_toolchains.py`,
 `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_mirror_profiles.py`,
 `test_dependency_mirror.py`, `guard_terminal_probe.py` and their fixtures) are copied unchanged from
-`sandbox-container` at tag `sandbox-ref-37`. Never edit them here and never add an
+`sandbox-container` at tag `sandbox-ref-38`. Never edit them here and never add an
 agent identifier (`codex`, `openai`) to them: fix a defect in `sandbox-container`
 first, then copy the files again and update the manifest in
 `tests/test_reference_copy.py`. Codex values come only from `agent/`, the

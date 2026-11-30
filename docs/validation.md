@@ -1908,3 +1908,79 @@ Follow-up after closure:
   with image refresh, from `sandbox-container`:
   `bash tools/adoption-run.sh /mnt/d/Workspace/sandboxes/codex-container sandbox-ref-36 sandbox-ref-37`,
   with the runtime image built with the revision input in its label: pending.
+
+## Adoption of `sandbox-ref-38`: 2026-11-30
+
+Copied from `sandbox-container` tag `sandbox-ref-38` (commit `8f5495a`,
+`8f5495a6a12b4698e106ebdf0103dafed30811a4`):
+- modified (13): `network/mirror.py`, `network/mirror_policy.py`,
+  `setup/common.py`, `setup/mirrors.py`, `setup/toolchain-catalog/go.json`,
+  `setup/toolchain-catalog/maven3.9.json`,
+  `setup/toolchain-catalog/node24.json`,
+  `setup/toolchain-catalog/python3.13.json`,
+  `setup/toolchain-catalog/rust.json`, `setup/toolchains.py`,
+  `tests/test_dependency_mirror.py`, `tests/test_mirror_profiles.py`,
+  `tests/test_toolchains.py`;
+- added (4): `setup/mirror-catalog/crates-io.json`,
+  `setup/mirror-catalog/maven-central.json`, `setup/mirror-catalog/npm.json`,
+  `setup/mirror-catalog/pypi.json`;
+- removed (0).
+
+The `tests/test_reference_copy.py` manifest moved to `sandbox-ref-38`
+(`8f5495a6a12b4698e106ebdf0103dafed30811a4`). No changes to `Containerfile`,
+`.containerignore`, `network/Containerfile`, `network/.containerignore`,
+`agent/launcher.sh`, `codex-container.ps1`, `.gitattributes`, or Codex's
+per-agent tests were required (`tests/test_network_runtime.py` already copies
+`setup/mirror-catalog/` recursively).
+
+Codex's own updates:
+- `README.md`, `AGENTS.md`, `docs/setup.md`, `docs/network-contract.md`:
+  current-state references moved to `sandbox-ref-38` by `propagate.py`;
+  updated `README.md` catalog profile comment and `docs/setup.md`
+  (`Dependency mirror profiles`) for optional Go `sumdb` origins (including
+  `https://sum.golang.org/`, local HTTP `200` on `/sumdb/sum.golang.org/supported`,
+  UTF-8 `latest` probing, strict-ancestor `404` probes, and a sample Go
+  profile), the four opt-in public language catalog profiles (`maven-central`,
+  `pypi`, `npm`, `crates-io`), silent omission of uninstalled default-toolchain
+  `registries`, and refreshing installed catalog toolchains with
+  `codex-container --container-toolchain add <name>`; updated Codex's parity
+  row in `docs/network-contract.md`.
+
+### Working session
+
+Guarded Linux/WSL2 working session (`CONTAINER_HOST=tcp://127.0.0.1:2375`,
+rootless `cgroupfs`, kernel `6.6.87.2-microsoft-standard-WSL2`, host Python
+`3.11.2`, drvfs `/mnt/d/`). Containerized private-storage suites ran as UID
+`1000:1000` on private `0700` tmpfs (`/work`, `/sandbox-test-tmp`) inside
+offline `localhost/docgen:1.0.0` (Python `3.12.3`) and Rocky Linux 9
+(`c7307cfbcff9`, Python `3.9.25`). No real credentials or model requests were
+used.
+
+| Check | Result |
+| --- | --- |
+| `bash -n codex-container.sh launcher/core.sh agent/launcher.sh tests/run-runtime.sh`, `py_compile`, `git diff --check`, `openspec validate adopt-sandbox-ref-38 --strict` | Passed (0 errors, 0 warnings) |
+| Host Python `3.11.2`: `tests.test_reference_copy`, `tests.test_alignment`, `tests.test_image_pins`, `tests.test_agent_profile`, `tests.test_dependency_mirror` (with real `npm`) | Passed: 83 ran, 82 passed, 1 skipped (native-ancestor skip on drvfs), 0 failed (includes `LineEndings`, `BuildContextTests`, sibling tag byte-identity check, Go separate `sumdb` origin, UTF-8 `sum.golang.org` tree-head verification, strict-ancestor `404` probes, and confined `Proxy`/`relay` transport) |
+| `localhost/docgen:1.0.0` (Python `3.12.3`, private `0700` tmpfs): full unit discovery `python3 -B -m unittest discover -s tests` | 638 ran: 549 passed, 87 skipped (opt-in real-engine runtime tests + 1 `npm`-absent test), 0 failures; the only 2 errors are `FileNotFoundError: 'git'` in `test_alignment.LineEndings` (both passed on host above) |
+| Rocky Linux 9 (`c7307cfbcff9`, Python `3.9.25`, private `0700` tmpfs): 15 host-runnable modules (`test_mirror_profiles`, `test_dependency_mirror` non-confined classes, `test_toolchains`, `test_setup`, `test_setup_wrapper`, `test_wrapper`, `test_session`, `test_qualification`, `test_image_pins`, `test_agent_profile`, `test_platform`, `test_windows_bootstrap`, `test_windows_enter`, `test_engine`, `test_tls_client_hello`) | Passed: 364 ran, 356 passed, 8 skipped, 0 failures, 0 errors |
+| `bash tests/run-runtime.sh --shared` | Unavailable in the working session (`localhost/codex-cli:latest` absent from session image store); covered by full unit discovery in `docgen:1.0.0`, host Python `3.11.2`, and Rocky 9 Python `3.9.25` above |
+| `bash tests/run-runtime.sh --setup` | Unavailable in the working session (`localhost/codex-cli:latest` absent from session image store); `test_setup` and `test_setup_wrapper` passed in `docgen:1.0.0` and Rocky 9 Python `3.9.25` |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable in the working session (`localhost/codex-cli:latest` absent from session image store) |
+| `bash tests/run-runtime.sh --qualification` | Unavailable in the working session (`localhost/codex-cli:latest` and `localhost/codex-guard-toolchain:development` absent from session image store); `test_qualification` passed in discovery and on Python `3.9.25` |
+| `tools/shellcheck.sh ../codex-container`, `tools/powershell.sh ../codex-container` | Unavailable in the working session (pinned ShellCheck and PSScriptAnalyzer images absent offline) |
+
+Reference evidence for the byte-identical shared files at `sandbox-ref-38`
+(`8f5495a`, recorded in `sandbox-container/docs/validation.md`):
+- Windows 11 + Podman Machine (`mirror` mode, at `c140b41`):
+  `.\sandbox-container.ps1 --container-install` refresh, `--container-mirror add`/`verify`
+  of `go-public` rev `2` (`sumdb` `https://sum.golang.org/`, narrow `module_prefixes`),
+  live `go get github.com/google/uuid` (`v1.6.0`) with `GOSUMDB=sum.golang.org`
+  intact, and unapproved `go get github.com/pkg/errors` (`403 Forbidden`) passed.
+
+### Follow-up after closure
+
+- on WSL or the native Linux host, from sandbox-container: `bash tools/adoption-run.sh /mnt/d/Workspace/sandboxes/codex-container sandbox-ref-37 sandbox-ref-38`: pending.
+- On WSL or native Rocky Linux 9 (after refreshing `codex-container --container-setup` images), from `sandbox-container`:
+  - `bash tools/shellcheck.sh ../codex-container` and `bash tools/powershell.sh ../codex-container`: pending.
+  - `bash tools/mirror-validate.sh ../codex-container` (including live `go get` and `provider` + `/mirror/` coexistence): pending.
+- On a Windows host (after running `.\codex-container.ps1 --container-install` / `--container-setup` with image refresh), from `sandbox-container`:
+  - `.\tools\mirror-validate.ps1 -Checkout <the Windows codex-container checkout>` on Windows PowerShell 5.1 and PowerShell 7: pending.
