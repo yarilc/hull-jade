@@ -80,12 +80,11 @@ The project SHALL provide a `.containerignore` that excludes all application bui
 
 ### Requirement: Document image and build-context policy
 
-The README SHALL explain that builds need exact maintenance authorization, automatic builds only for missing images, failure on inspection errors, explicit builds, and the default-deny build context with its relay exceptions. It SHALL explain that future local build inputs require deliberate inclusion, that context filtering does not restrict runtime workspace mounts, and that runtime network modes do not filter host image pulls or build RUN steps.
+`docs/linux.md` (linked from `README.md`) SHALL explain that image builds need the exact `CODEX_CONTAINER_MAINTENANCE=1`, that a build uses only the inputs `.containerignore` admits, that built images record a `build-inputs-hash` label and launches refuse stale images with the rebuild command, and that `--container-build` alone builds and exits without starting a session.
 
 #### Scenario: Maintainer adds a local build input
-- **WHEN** a maintainer reads the build guidance before adding a local COPY or ADD instruction
-- **THEN** they learn that the required input must be explicitly included in `.containerignore`
-- **AND** they can distinguish build exclusions from runtime mount access
+- **WHEN** a maintainer reads the build guidance in `docs/linux.md` before adding a local COPY or ADD instruction
+- **THEN** they learn that the build uses only inputs admitted by `.containerignore`, so a new input must be included there
 
 ### Requirement: Runtime image inputs are pinned
 The image recipe SHALL install exact versions of `@openai/codex` and `@fission-ai/openspec` recorded in the repository. It SHALL reference the base image by registry digest. No floating tag, `latest` specifier or version range SHALL select an image input. Codex self-update SHALL NOT change the installed version inside a session.

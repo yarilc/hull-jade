@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `sandbox-container` at tag `sandbox-ref-38`
+It is copied unchanged from `sandbox-container` at tag `sandbox-ref-54`
 (`setup/`); Codex values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
@@ -193,7 +193,7 @@ The toolchain library (`adopt-sandbox-ref-14`) changes the wrapper and adds
 `setup/toolchains.py` to the installed and qualified code, so rerun
 `--container-setup` after upgrading. Setup does not manage toolchains: the
 operator adds them with `--container-toolchain`, and every session mounts the
-library read-only at `/toolchains` (see the README "Toolchains" section).
+library read-only at `/toolchains` (see [docs/toolchains.md](toolchains.md)).
 `--container-toolchain add` pulls digest-pinned images and downloads
 SHA-256-pinned archives without maintenance consent, because it runs no code
 while fetching; it never builds an image, and image builds keep requiring
@@ -618,9 +618,8 @@ Setup then works as on Linux:
   while the machine runs: stop it first. Podman then imports the CAs that
   Windows trusts at every machine start and runs `update-ca-trust`. Run it
   before setup, then answer yes to host CA trust and keep the proposed bundle;
-  otherwise pulls, builds and sessions fail certificate verification. The
-  README section
-  [Trusting a host CA on Windows](../README.md#trusting-a-host-ca-on-windows)
+  otherwise pulls, builds and sessions fail certificate verification.
+  [Trusting a Host CA on Windows](windows.md#trusting-a-host-ca-on-windows)
   gives the commands;
 - the engine uses the `cgroupfs` manager: the memory and CPU budgets are not
   enforced, and the process budget uses the process rlimit, as the launch

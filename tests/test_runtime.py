@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import pty
+import secrets
 import select
 import shlex
 import shutil
@@ -129,8 +130,14 @@ class RuntimeTests(unittest.TestCase):
         parent.mkdir(parents=True, exist_ok=True)
         self.base = Path(tempfile.mkdtemp(prefix='codex-runtime-', dir=parent)).resolve()
         self.addCleanup(shutil.rmtree, self.base)
-        self.project = self.base / 'project with spaces'
+        # A workspace name of its own: runs on one engine never share a name prefix.
+        self.project = self.base / f'project with spaces {secrets.token_hex(3)}'
         self.project.mkdir()
+        # The launcher's unrestricted session directory (mktemp -d under TMPDIR)
+        # holds bind sources such as the staged CA bundle: like the workspace, it
+        # must exist at the same path for the engine service.
+        self.native = Path(tempfile.mkdtemp(prefix='codex-session-', dir=os.environ.get('SANDBOX_TEST_STATE_ROOT')))
+        self.addCleanup(shutil.rmtree, self.native, True)
         self.state = self.base / 'private-state'
         self.state.mkdir(mode=0o700)
         self.assertEqual(self.state.stat().st_mode & 0o777, 0o700,
@@ -139,7 +146,7 @@ class RuntimeTests(unittest.TestCase):
                     if not k.startswith('CODEX_') and k != 'CONTAINER_CONNECTION'}
         self.host_home = self.base / 'synthetic-host-home'
         self.host_home.mkdir(mode=0o700)
-        self.env.update(HOME=str(self.host_home), CODEX_HOME=str(self.state), CODEX_CONTAINER_IMAGE=IMAGE,
+        self.env.update(HOME=str(self.host_home), TMPDIR=str(self.native), CODEX_HOME=str(self.state), CODEX_CONTAINER_IMAGE=IMAGE,
                         CODEX_YOLO='0', CODEX_CONTAINER_NETWORK='unrestricted', CODEX_CONTAINER_MAINTENANCE='1')
 
     def shell(self, script, *options, **env):
@@ -189,8 +196,9 @@ class RuntimeTests(unittest.TestCase):
     def session_names(self):
         listing = self.engine('ps', '--all', '--format', '{{.Names}}')
         self.assertEqual(listing.returncode, 0, listing.stderr)
+        # The launcher names sessions after the workspace, with spaces as dashes.
         return [name for name in listing.stdout.splitlines()
-                if name.startswith(self.project.name + '-')]
+                if name.startswith(self.project.name.replace(' ', '-') + '-')]
 
     def unique_project(self):
         self.project = self.base / ('project-' + self.base.name)
@@ -424,7 +432,8 @@ test ! -e /codex-home/codex-test-executable
                                 'info', '--format', '{{.Host.RemoteSocket.Path}}'],
                                capture_output=True, text=True, timeout=20)
         self.assertEqual(query.returncode, 0, query.stderr)
-        host_socket = query.stdout.strip()
+        # Newer engines report the socket as a unix:// URL, older ones as a bare path.
+        host_socket = query.stdout.strip().removeprefix('unix://')
         self.assertTrue(host_socket.startswith('/'), host_socket)
         visible = '/run/codex-test-service/socket.sock'
         self.assertNotEqual(host_socket, visible)
@@ -676,7 +685,7 @@ class SessionEngineTests(unittest.TestCase):
         workspace_root.mkdir(parents=True, exist_ok=True)
         self.base = Path(tempfile.mkdtemp(prefix='engine-', dir=workspace_root))
         self.addCleanup(shutil.rmtree, self.base, True)
-        self.project = self.base / 'project'
+        self.project = self.base / f'project-{secrets.token_hex(3)}'
         self.project.mkdir()
         # Bind sources (the session's hosts file, the store) must exist at the same
         # path for the engine service: the disposable runner supplies a native volume.
@@ -719,7 +728,7 @@ class SessionEngineTests(unittest.TestCase):
     def engines(self):
         listing = subprocess.run(['podman', 'ps', '--all', '--filter', 'label=sandbox-engine.owner',
                                   '--format', '{{.Names}}'], capture_output=True, text=True, check=True).stdout
-        return [name for name in listing.split() if name.startswith('project-engine-')]
+        return [name for name in listing.split() if name.startswith(self.project.name + '-engine-')]
 
     def test_session_engine_runs_library_images_inside_the_session_boundaries(self):
         # session-container-engine: Loopback endpoint / Library images run offline from a read-only store /

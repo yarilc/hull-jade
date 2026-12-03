@@ -76,12 +76,12 @@ The wrapper SHALL consume `--container-git-worktree` as a boolean option, preser
 
 ### Requirement: Document mount scope and limitations
 
-Wrapper help and the README SHALL explain the flag's parent mount and preserved working directory. The README SHALL include Codex and shell examples from a worktree root, describe physical-directory selection without Git discovery, and explain that the parent and all its contents become writable while Git metadata outside that workspace mount is not exposed by the flag.
+Wrapper help SHALL explain the flag's parent mount and preserved working directory. `README.md` SHALL show concise worktree invocation, and the linked `docs/security.md` guide SHALL include Codex and shell examples from a worktree root, describe direct-parent selection without Git root discovery, and explain that the parent and all its contents become writable while Git metadata outside that parent is not exposed by the flag.
 
 #### Scenario: Review help and worktree guidance
-- **WHEN** a user reads `--container-help` and the README
+- **WHEN** a user reads `--container-help`, `README.md` and `docs/security.md`
 - **THEN** the flag and its mount behavior are documented
-- **AND** the README explains nested-directory behavior and warns that the selected parent can expose the user's home directory or filesystem root
+- **AND** `docs/security.md` explains nested-directory behavior and that sensitive parents such as the home directory are refused
 
 ### Requirement: Sensitive workspace roots are refused
 The wrapper SHALL refuse to mount a sensitive directory as the writable workspace. It SHALL compare the physical mount source, after `--container-git-worktree` parent selection, against `/`, the caller's physical home, fixed system directories, single-letter WSL drive roots under `/mnt` and, case-insensitively, the Windows system and profile folders on those drives. Refusal SHALL precede engine queries, state creation and image operations. Descendants of refused directories SHALL remain allowed, except folders inside a Windows profile's `AppData`.

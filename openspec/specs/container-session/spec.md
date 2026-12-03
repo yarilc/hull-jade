@@ -115,20 +115,19 @@ In Codex and shell modes the wrapper SHALL request a TTY if and only if both std
 - **THEN** it observes that input and EOF without the wrapper substituting an empty input stream
 
 ### Requirement: Document session behavior
-The README and runtime guidance SHALL explain naming, collisions, exit codes, terminal selection, signals and cleanup, including the shared shutdown deadline and unresolved creation. Help SHALL describe nonterminal support. Documentation SHALL distinguish transport from application terminal needs and disclose residual containers after cancellation, unhandled termination or engine loss. It SHALL also cover the provider default mode and qualification.
+`docs/linux.md` (linked from `README.md`) SHALL explain that stdin is forwarded, that a terminal is allocated only when stdin and stdout are terminals, and that the wrapper returns the session's exit status. Help SHALL describe nonterminal support, the 20-second shutdown bound and how cleanup failures are reported. `README.md` SHALL show provider as the setup default and state that restricted modes never fall back to `unrestricted`, and `docs/linux.md` SHALL state that direct restricted launches need a current local qualification.
 
 #### Scenario: User discovers nonterminal usage
-- **WHEN** a user reads help and the README
-- **THEN** they find terminal selection behavior and an example using redirected input
-- **AND** the README explains owned cleanup, interruption statuses, naming, and unrecoverable cleanup limitations
+- **WHEN** a user reads help and `docs/linux.md`
+- **THEN** they find terminal selection behavior, stdin forwarding and the returned exit status
 
 #### Scenario: User discovers interrupted creation limits
-- **WHEN** a user reads the README or repository runtime guidance
-- **THEN** they find the shared 20-second shutdown deadline
-- **AND** they learn that cancellation does not prove engine-side creation stopped and an unresolved outcome requires explicit engine inspection
+- **WHEN** a user reads the help
+- **THEN** they find the shared 20-second shutdown deadline, with at most 5 seconds for a graceful exit before the owned container is removed
+- **AND** they learn that cleanup failures are reported without changing the session or first signal status
 
 #### Scenario: Existing user migrates to explicit modes
-- **WHEN** an existing user reads the help or the README
+- **WHEN** an existing user reads the help, `README.md` or `docs/linux.md`
 - **THEN** they learn that an unset `CODEX_CONTAINER_NETWORK` selects provider, that `unrestricted` must be chosen explicitly, and that restricted modes need `--container-qualify` first
 
 ### Requirement: Case-insensitive YOLO environment values
@@ -394,16 +393,16 @@ Every read-only engine query (`info`, `version`, `ps`, image and container exist
 - **THEN** the wrapper stops after the query timeout with the query's diagnostic and creates no container
 
 ### Requirement: First-user setup guidance
-README, wrapper help and setup guidance SHALL name `--container-setup` as the first step for new users. They SHALL explain the managed launcher and the explicit operator alternative. They SHALL state that provider is the default mode, and that offline sessions cannot reach the OpenAI API.
+The `README.md` Quick Start, wrapper help and setup guidance SHALL name `--container-setup` (`--container-install` on Windows) as the first step for new users and show the managed command. `docs/linux.md` SHALL explain the explicit operator alternative. `README.md` SHALL state that provider is the setup default, and its Codex notes SHALL state that offline sessions cannot reach the OpenAI API.
 
 #### Scenario: User follows first-run guidance
-- **WHEN** a new user reads the help or the README
-- **THEN** they find how to run setup and then use its managed launcher
+- **WHEN** a new user reads the help or `README.md`
+- **THEN** they find how to run setup and then use its managed command
 - **AND** they learn that offline cannot reach the OpenAI API and that no unrestricted fallback is automatic
 
 #### Scenario: Operator chooses a mode explicitly
-- **WHEN** an operator reads the guidance
-- **THEN** it explains that `CODEX_CONTAINER_NETWORK` selects offline, mirror, provider or unrestricted, that builds need `CODEX_CONTAINER_MAINTENANCE=1`, and that selecting a mode does not prove restricted readiness
+- **WHEN** an operator reads the network modes in `README.md` and the direct launches in `docs/linux.md`
+- **THEN** they explain that `CODEX_CONTAINER_NETWORK` selects offline, mirror, provider or unrestricted, that builds need `CODEX_CONTAINER_MAINTENANCE=1`, and that selecting a mode does not prove restricted readiness
 
 ### Requirement: Verified launch engine
 Before image inspection, building, or session startup, the wrapper SHALL verify that the engine used for those operations reports Linux and rootless operation explicitly. Query failure, rootful operation, or missing or unexpected fields SHALL fail with an actionable error. This requirement SHALL apply independently of YOLO, shell mode, and `--container-build`; wrapper help SHALL require no engine query.
@@ -457,18 +456,18 @@ The wrapper SHALL validate complete successful Podman verification responses, al
 - **THEN** startup fails and no image operation or session creation occurs
 
 ### Requirement: Document verification input boundaries
-Help and README SHALL explain that Unix launch endpoints require an absolute socket path beyond the root directory and that malformed or additional Podman verification records stop startup. Runtime guidance SHALL document the one-record launch format and its optional final LF.
+Help and `docs/linux.md` (linked from `README.md`) SHALL explain that an explicit same-host Unix `CONTAINER_HOST` needs an absolute socket path beyond the root directory. `docs/linux.md` SHALL state that named connections, TCP/SSH endpoints and rootful engines are refused.
 
 #### Scenario: Diagnose rejected verification
-- **WHEN** a user reads the connection and verification guidance
-- **THEN** they find the endpoint constraint, the record format, normal terminator policy, and rejection of additional records
+- **WHEN** a user reads the connection guidance in help or `docs/linux.md`
+- **THEN** they find the endpoint constraint and the endpoint kinds the wrapper refuses
 
 ### Requirement: Leftover delegation opt-in is refused
 An exact `CODEX_CONTAINER_PODMAN=1` in the launch environment SHALL stop every session launch and build-only operation, in every network mode, before any engine query or image operation. The diagnostic SHALL state that host Podman delegation was removed. It SHALL direct the operator to add needed images as toolchains and to unset the variable. Other values of the variable, and the former socket override, SHALL be ignored.
 
 #### Scenario: Unrestricted launch with the old opt-in
 - **WHEN** an operator starts an unrestricted session with `CODEX_CONTAINER_PODMAN=1`
-- **THEN** the wrapper exits nonzero before querying an engine, names the variable, and points to image toolchains and the README section on container tests
+- **THEN** the wrapper exits nonzero before querying an engine, names the variable, and points to image toolchains and `docs/toolchains.md`
 
 #### Scenario: Other values
 - **WHEN** `CODEX_CONTAINER_PODMAN` is empty or `0`, or `CODEX_CONTAINER_PODMAN_SOCKET` is set
@@ -477,3 +476,26 @@ An exact `CODEX_CONTAINER_PODMAN=1` in the launch environment SHALL stop every s
 #### Scenario: Help and toolchain commands
 - **WHEN** `--container-help` or `--container-toolchain list` runs with `CODEX_CONTAINER_PODMAN=1`
 - **THEN** the command succeeds unchanged
+
+### Requirement: A released name is created once more
+When create fails without publishing a container ID and the engine then reports the name absent, the wrapper SHALL create the same name once more within its bounded attempts. A second such failure for that name SHALL be reported with that attempt's diagnostics and status. A name the engine cannot confirm absent, because the lookup timed out or failed, SHALL NOT be retried. A name whose ownership lookup fails SHALL count as released only when a second existence lookup reports it absent.
+
+#### Scenario: Colliding container removed before the lookup
+- **WHEN** create fails because another session's container holds the name, and that container is removed before the wrapper's existence lookup
+- **THEN** the wrapper creates the same name once more and starts the session, without deleting another container
+
+#### Scenario: Failure unrelated to the name
+- **WHEN** create fails for the same name twice without publishing an ID, and the name is absent after each failure
+- **THEN** the wrapper has run create exactly twice and reports the second attempt's diagnostics once, with its status
+
+#### Scenario: Name taken again before the retry
+- **WHEN** the second create of a released name fails and the name now holds another session's container
+- **THEN** the wrapper tries the next numeric name
+
+#### Scenario: Existence lookup fails
+- **WHEN** create fails and the existence lookup times out or exits with an engine error
+- **THEN** the wrapper reports the create failure with its status after one create
+
+#### Scenario: Name removed between the lookups
+- **WHEN** create fails, the existence lookup finds the name, its ownership lookup fails, and a second existence lookup reports the name absent
+- **THEN** the wrapper creates the same name once more

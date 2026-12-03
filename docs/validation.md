@@ -1984,3 +1984,102 @@ Reference evidence for the byte-identical shared files at `sandbox-ref-38`
   - `bash tools/mirror-validate.sh ../codex-container` (including live `go get` and `provider` + `/mirror/` coexistence): pending.
 - On a Windows host (after running `.\codex-container.ps1 --container-install` / `--container-setup` with image refresh), from `sandbox-container`:
   - `.\tools\mirror-validate.ps1 -Checkout <the Windows codex-container checkout>` on Windows PowerShell 5.1 and PowerShell 7: pending.
+
+## Adoption of `sandbox-ref-54`: 2026-12-03
+
+`sandbox-ref-54` is the release the operator picked for the wrappers' adoption. It covers `sandbox-ref-39` to `sandbox-ref-54`. Codex adopts it second, after the Claude pilot. Copied from `sandbox-container` tag `sandbox-ref-54` (commit `c712cd3`, `c712cd3b3eff0175f8ba767ebc940c52bdeb98f2`) with `tools/propagate.py` (dry run on a clean clone, then `--apply`):
+- modified (36): `launcher/core.sh`, `launcher/engine/containers.conf`, `launcher/windows/core.ps1`, `network/Containerfile`, `network/README.md`, `network/agent_profile.py`, `network/build-guard.sh`, `network/control.py`, `network/guard-build.Containerfile`, `network/guard.c`, `network/guard_seccomp.h`, `network/mirror_policy.py`, `network/platform_check.py`, `network/proxy.py`, `network/qualification_peer.py`, `network/qualification_records.py`, `network/qualification_runtime.py`, `network/qualify.py`, `network/revisions.py`, `network/session.py`, `setup/common.py`, `setup/mirrors.py`, `setup/setup.py`, `setup/toolchains.py`, `tests/fake_podman.py`, `tests/test_alignment.py`, `tests/test_engine.py`, `tests/test_guard.py`, `tests/test_launcher.py`, `tests/test_mirror_profiles.py`, `tests/test_network_policy.py`, `tests/test_platform.py`, `tests/test_qualification.py`, `tests/test_session.py`, `tests/test_setup.py`, `tests/test_toolchains.py`;
+- added (3): `launcher/macos/entry.py`, `launcher/macos/guest.py`, `tests/test_macos_launcher.py`;
+- removed (12): `setup/mirror-catalog/al2023.json`, `setup/mirror-catalog/crates-io.json`, `setup/mirror-catalog/maven-central.json`, `setup/mirror-catalog/npm.json`, `setup/mirror-catalog/pypi.json`, `setup/mirror-catalog/rocky9.json`, `setup/toolchain-catalog/go.json`, `setup/toolchain-catalog/java21.json`, `setup/toolchain-catalog/maven3.9.json`, `setup/toolchain-catalog/node24.json`, `setup/toolchain-catalog/python3.13.json`, `setup/toolchain-catalog/rust.json`.
+
+The `tests/test_reference_copy.py` manifest moved to the tag. Current-state references moved: `AGENTS.md` 1, `docs/setup.md` 1, `docs/network-contract.md` 4 (13 kept). The tool also rewrote the historical sentence in `docs/setup.md` that names the tag where multiplex protocol 2 arrived; this adoption restored it to `sandbox-ref-38`.
+
+Codex's own updates:
+- **`codex-container.sh`:** the reference entry's Darwin dispatch. The file equals the `sandbox-ref-54` reference entry with the wrapper's name.
+- **Rendered documentation:** `README.md` (1556 lines before, 234 now) and `docs/{linux,macos,mirrors,security,toolchains,windows}.md` are rendered from the reference templates. The Codex-specific facts the templates do not carry are in the new `agent/readme-notes.md`, which the rendered `README.md` includes as "Codex Notes". Generic details that only the old `README.md` held, and that the templates leave out, were not carried over (the operator's decision). The section map is below.
+- **Links:** `docs/setup.md` points to `docs/toolchains.md` and to the Windows CA section of `docs/windows.md` instead of removed README sections. The `Containerfile` comment still holds: the notes keep the heading "Updating pinned image inputs".
+- **Narrow perimeter** (`docs/propagation.md` of the reference, first adoption):
+  - `tests/run-runtime.sh`: `--wrapper` runs `test_wrapper.py` only, and the `--shared` mode with its module list is gone;
+  - `tests/test_network_runtime.py` keeps the eight cases the reference's `docs/launcher-test-map.md` keeps for Codex, plus `test_provider_uses_real_proxy_and_cleans_resources`, which the shared `tests/test_guard.py` instantiates by name. It drops the other 18 reference-covered cases and three helpers only they used;
+  - its installation copies every path of `qualification_records.SHARED_CODE` instead of a hand-written list and the removed catalogs. The new `NetworkRuntimeInstallation` case checks that list;
+  - both runtime suites give the workspace a random suffix, and `RuntimeTests` sets `TMPDIR` to its native volume;
+  - `migration_notes()` of the reference's `tools/propagate.py` reports nothing left.
+- **Found during apply:**
+  - `tests/run-runtime.sh` did not reach the session container engine: it accepted only a Unix `CONTAINER_HOST` or the runtime directory's socket, and a bare reported path. It now finds the socket as the reference's and Claude's runners do (operator's decision). Before that, every runtime mode stopped in 1 s with `dial unix /run/user/1000/podman/podman.sock: connect: no such file or directory`;
+  - `tests/test_wrapper.py`: `test_qualification_probe_receives_no_codex_arguments` failed with `invalid offline qualification scratch paths`, because the `sandbox-ref-54` offline probe runs only in the gate's canonical scratch tree. The case now builds that tree, as the reference's launcher test does;
+  - `tests/test_runtime.py`: `test_containerized_caller_with_remapped_socket` failed on this engine, which reports the socket as `unix:///run/user/1000/podman/podman.sock`. The case now accepts the URL form as well (operator's decision).
+- **`AGENTS.md`:** the macOS entry, the rendered documentation, no bundled catalog, `test_macos_launcher.py` in the shared list, the image update procedure in the Codex notes, and Testing Guidelines that follow the adoption checklist.
+- **Specs:**
+  - 9 modified requirements and the removed one still equalled the reference's `sandbox-ref-38` text and take its `sandbox-ref-54` text with Codex's names;
+  - 22 are added, 7 of them in the new `macos-launcher` capability, and the released-name retry goes to `container-session`;
+  - 7 changed reference requirements are merged by hand with Codex's own wording; Codex's "Resource budgets are verified, not assumed" stays as it is, because the reference's edit touches a scenario Codex does not have;
+  - Codex's own documentation requirements name the rendered file that holds each fact;
+  - one added requirement inherits the reference's over-500-character warning under `--strict`.
+
+### Working session
+
+Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64, 4 CPUs, network open. Session engine Podman 6.2.0 with the `cgroupfs` cgroup manager, reached at `tcp://127.0.0.1:2375`. Host Python 3.11.2 with Git, `docgen:1.0.0` (Python 3.12.3), Rocky 9 (Python 3.9.25).
+
+Images:
+- **`localhost/codex-cli:latest`:** `d80de06919c7`, `build-inputs-hash` `1479823ddbb74379502aba1084947e3568f0bdf99b562486573a8c85b54fc728`, Codex CLI 0.169.0 and OpenSpec 2.0.0. It was built in 238 s by `CODEX_CONTAINER_NETWORK=unrestricted CODEX_CONTAINER_MAINTENANCE=1 ./codex-container.sh --container-build`, run from a runner container on a copy of the checkout, because the launcher refuses the session's TCP endpoint.
+- **`localhost/codex-guard-toolchain:development`:** `41079716986b`, built from `network/guard-build.Containerfile` from the cache. It is identical to the reference's and Claude's toolchain images.
+- **The engine image:** not built. This session cannot nest a rootless engine.
+
+Checklist from the plan (map sha256 `f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`): the unit entry, then `--setup-runtime`, `--qualification`, `--wrapper`, the default mode and `--network`, all in full, because `network/agent_profile.py` changed in the range.
+
+| Check | Result |
+| --- | --- |
+| `python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` (host, private `SANDBOX_TEST_TMPDIR`) | 47 tests, OK, 1 skip (`native protected ancestors required; set SANDBOX_TEST_STATE_ROOT`) |
+| Unit discovery in Docgen | 685 tests in 657 s, 68 skips. Two errors are `git` missing from the image (`test_alignment.LineEndings` twice); they pass on the host. One failure was the qualification probe case above, before its fix; afterwards `tests.test_wrapper` passed in Docgen (14 tests) |
+| `bash tests/run-runtime.sh --wrapper` | Before the probe fix, alone: 14 tests, 1 failure (the probe case). After it, in parallel with `--setup-runtime`: 14 tests, OK, in 64 s; no `test_launcher` case runs |
+| `bash tests/run-runtime.sh --qualification` | In parallel: 48 tests, OK, in 332 s |
+| `bash tests/run-runtime.sh` (default) | In parallel: 17 tests in 227 s, 16 passed, `SessionEngineTests` skipped (`prepare localhost/codex-cli-engine:latest in the engine first`). `test_containerized_caller_with_remapped_socket` failed on the `unix://` socket URL, also alone; after its fix it passed alone (1 test in 6 s). The suite has no CA case: the sessions of the 16 passing cases ran with the new `TMPDIR` |
+| `bash tests/run-runtime.sh --network` | In parallel: 10 tests in 713 s. `test_actual_codex_shell_tool_with_synthetic_responses_api` passed (Codex 0.169.0 against the synthetic Responses API through the production proxy), and so did Codex's native sandbox failing closed under the guard, the permission modes and API key, the leftover delegation, the real proxy lifecycle, the TLS destination binding and the installation case. `test_real_documentation_mcp_through_the_production_proxy` skipped (`contacts developers.openai.com; set SANDBOX_EXTERNAL_TESTS=1`). Two failed on the load: the invocation fixture build timed out after 60 s, and the documentation MCP case stopped at `controlled TLS probe ended early`. Alone, both passed (2 tests in 285 s) |
+| `bash tests/run-runtime.sh --setup-runtime` | `test_unrestricted_fresh_setup_and_shell` passed. `test_fresh_provider_new_terminal_rerun_offline_and_failed_update` hit a PTY prompt timeout in parallel, while setup pulled the engine base. Alone it built the images and stopped at `the qualification container engine did not answer as a rootless engine`: unavailable in the session |
+| Static checks | `git diff --check`, `bash -n` (entry, agent part, core, runner), `bash ../sandbox-container/tools/shellcheck.sh .`, `render_docs.py --target . --tag sandbox-ref-54 --check`, the Python 3.9 compile of the three changed suites, and `openspec validate adopt-sandbox-ref-54` passed |
+
+Parallel load: two waves on the session engine, each mode on a Haiku subagent: `--qualification`, `--network` and the default mode, then `--wrapper` and `--setup-runtime`. The first attempt of the first wave stopped before any test, on the runner's socket lookup fixed above. The second wave's subagents stopped on a usage limit before reporting; their logs were read directly. Each report was checked against its log, and every failure was rerun alone, one mode at a time; both results are above. The candidate tags the interrupted setup case left (`:setup-1199b8c1…`), an untagged build and the pulled engine base were removed afterwards.
+
+Unavailable in the session:
+- the engine image and its cases (`SessionEngineTests`);
+- setup with the engine's qualification (the provider setup case);
+- `bash ../sandbox-container/tools/powershell.sh .` (the pinned PowerShell image is not prepared);
+- budget enforcement (the `cgroupfs` engine applies no cgroup limits);
+- `test_real_documentation_mcp_through_the_production_proxy`, which needs its external opt-in.
+
+### README section map
+
+Each section of the 1556-line `README.md` before this adoption, and where its content lives now. "Dropped" marks generic details the reference's templates leave out (design D2, the operator's decision).
+
+| Old section | Where it lives now |
+| --- | --- |
+| Title and introduction | `README.md` introduction and "Network Modes" |
+| Enable rootless Podman on the host | `docs/linux.md` "Prerequisites" |
+| Enable the launch service; With a systemd user session; Without systemd; Verify the launch service | `docs/linux.md` "Enable the Launch Service" |
+| Usage; First run: guided setup | `README.md` "Quick Start"; `docs/setup.md`; device-code sign-in in "Codex Notes" |
+| Direct operator launches | `docs/linux.md` "Protected Installation & Direct Launches" and "Arguments, Environment & Image Builds"; `README.md` "Everyday Usage"; argument forwarding, the alias, OpenSpec skills and `CODEX_YOLO` in "Codex Notes"; the shutdown bound in `--container-help`. Dropped: the naming and collision details, the shutdown timings beyond help, the build context's relay exceptions. Host pulls and build `RUN` steps outside runtime filtering stay in `docs/network-contract.md` "Limits" |
+| Container tests | `docs/toolchains.md` "Container Tests & Session Container Engine" |
+| Using Git worktrees | `docs/security.md` "Workspace & Git Worktrees" |
+| Persistent state and isolation | `docs/security.md` "State, Identity & Mounts"; the isolated home's own sign-in and sessions in "Codex Notes". Dropped: the `chmod 700` correction and the encryption note |
+| Host CA trust | `docs/mirrors.md` "Trusting a Host CA" |
+| Network modes; Restricted prerequisites | `README.md` "Network Modes"; `docs/linux.md`; `docs/network-contract.md`; offline and mirror without the OpenAI API in "Codex Notes" |
+| Dependency mirror | `docs/mirrors.md`; `docs/setup.md` |
+| Operator build inputs | `network/README.md` "Operator build inputs"; `docs/linux.md` |
+| Qualification | `docs/linux.md`; `docs/security.md`; `docs/network-contract.md` |
+| Provider mode | `README.md` authentication table and provider-mode limit; profiles, `openai-api-docs`, the documentation MCP host, sign-in and the provider overrides in "Codex Notes"; policy revision in `docs/network-contract.md` |
+| Codex's own sandbox | "Codex Notes" |
+| Windows with Podman machine; Trusting a host CA on Windows; Toolchains on Windows; Install as a command | `docs/windows.md`; the Windows device-code sign-in in "Codex Notes" |
+| Mounts and security; Session hardening, budgets and lifetime | `docs/security.md`; `CODEX_YOLO` in "Codex Notes" |
+| Toolchains; Managing the library; Recipes; Images | `docs/toolchains.md`; reviewed recipes in the standalone toolchain repositories (the bundled catalog is removed); Codex's protected variables in "Codex Notes" |
+| Telling the agent | "Codex Notes" (`AGENTS.md` line) |
+| Shared sandbox components and the agent profile | `AGENTS.md`; the reference's `docs/propagation.md` |
+| Included Tools | `docs/security.md` "Included Tools & Image Pinning"; Codex's pins in "Codex Notes" |
+| Updating pinned image inputs | "Codex Notes", same heading, which the `Containerfile` comment cites |
+| Verification | `AGENTS.md` "Testing Guidelines"; `docs/validation.md` |
+
+### Follow-up after closure
+
+- On WSL and on the native Linux host, with the release: `bash tools/adoption-run.sh ../codex-container sandbox-ref-38 sandbox-ref-54` from `sandbox-container`: pending.
+- On Windows PowerShell 5.1: `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>` from `sandbox-container`: pending.
+- On Apple Silicon with rootless libkrun: setup and launch through the Darwin dispatch, with the `docs/macos.md` checklist: pending.
+- After the five adoptions: copy Codex's parity row into `sandbox-container` and the other wrappers: pending.
