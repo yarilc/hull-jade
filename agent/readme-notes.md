@@ -37,8 +37,10 @@ project's OpenSpec skills from Codex as `$openspec-*`.
   browser cannot reach, and no port is published. Use
   `codex-container login --device-auth`, after enabling device code sign-in in
   the ChatGPT security settings or workspace permissions, or an API key. On
-  Windows, setup offers the device-code sign-in inside the Podman machine; those
-  credentials stay in the machine's Codex state, separate from Codex on Windows.
+  Windows, basic setup prints pending `codex-container.ps1 login --device-auth`
+  instructions while `--container-advanced-setup` offers optional device-code
+  sign-in inside the Podman machine; those credentials stay in the machine's
+  Codex state, separate from Codex on Windows.
 - Provider sessions place `-c` overrides before your arguments that turn off
   the update check, analytics, feedback, OpenTelemetry exporters, apps and
   plugins. A `-c` you pass after them wins. A remote MCP server in

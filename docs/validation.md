@@ -2083,3 +2083,47 @@ Each section of the 1556-line `README.md` before this adoption, and where its co
 - On Windows PowerShell 5.1: `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>` from `sandbox-container`: pending.
 - On Apple Silicon with rootless libkrun: setup and launch through the Darwin dispatch, with the `docs/macos.md` checklist: pending.
 - After the five adoptions: copy Codex's parity row into `sandbox-container` and the other wrappers: pending.
+
+## Adoption of `sandbox-ref-55`: 2026-12-03
+
+Copied from `sandbox-container` tag `sandbox-ref-55` (commit `2239158`, `22391588aaca1e6d65092c23850324059a534f8a`) with `tools/propagate.py --apply` (via a disposable `sandbox-container`-named clone with `sandbox-ref-54` recreated at `c712cd3b3eff0175f8ba767ebc940c52bdeb98f2`, because the local reference checkout lacked the `sandbox-ref-54` tag ref):
+- modified (9): `launcher/core.sh`, `launcher/macos/entry.py`, `launcher/macos/guest.py`, `launcher/windows/core.ps1`, `setup/launch.py`, `setup/setup.py`, `tests/test_macos_launcher.py`, `tests/test_setup.py`, `tests/windows/shim_tests.ps1`;
+- added: none; removed: none; not adopted: none; review lines: none; migration notes: none.
+
+The `tests/test_reference_copy.py` manifest moved to `sandbox-ref-55` (`22391588aaca1e6d65092c23850324059a534f8a`) while keeping `SIBLING = ROOT.parent / 'sandbox-container'`. Current-state references moved: `AGENTS.md` (1), `docs/setup.md` (1), `docs/network-contract.md` (4 moved, 1 kept). Rendered guides updated: `README.md`, `docs/macos.md`, `docs/windows.md`.
+
+Codex's own updates:
+- **`docs/setup.md`, `agent/readme-notes.md`, `AGENTS.md`:** documented basic (`--container-setup`) vs advanced (`--container-advanced-setup`) setup, Codex's basic `provider`/`openai-account`/`CODEX_YOLO` defaults, persistent independent `provider`/`mirror` acknowledgements in `<installation>/network-acknowledgements.json`, Windows `--container-install` / advanced optional login / machine CA bundle path, and the updated requirement coverage table; re-rendered `README.md` with `tools/render_docs.py`.
+- **`tests/test_setup_wrapper.py`:** routed full-questionnaire PTY tests to `--container-advanced-setup`, extended standalone/pipe/mixed-argument and `--container-help` precedence tests for `--container-advanced-setup`, and added `test_basic_pty_reuses_acknowledgement_after_failed_refresh` and `test_basic_requires_a_verified_service_without_asking_or_mutating`.
+- **`tests/test_setup_runtime.py`:** routed `setup_run` to `--container-advanced-setup`, checked `network-acknowledgements.json` before queueing the provider/mirror acknowledgement answer on repeated runs, and asserted persistence of `network-acknowledgements.json`.
+- **Unchanged (already aligned at `sandbox-ref-54`):** `codex-container.sh` (Darwin dispatch) and `tests/test_runtime.py` (`RuntimeTests.setUp` sets `TMPDIR` to the native volume, matching `fix-runtime-ca-staging-path`).
+
+Working session: Linux `aarch64` (`7.2.11-300.fc45.aarch64`), rootless Podman `6.2.0` (`cgroupfs`) at `CONTAINER_HOST=tcp://127.0.0.1:2375`, host Python `3.11.2`; restricted network (no outbound container registry or PowerShell Gallery access).
+
+Checklist map: `tools/test-areas.json sha256 f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`.
+
+| Check | Result |
+| --- | --- |
+| `SANDBOX_TEST_TMPDIR=<private directory> python3 -B -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile -v` (host Python 3.11.2) | Passed: 47 tests, 46 ok, 1 skipped (`test_protected_path_and_writable_overlap`, needs native protected ancestors via `SANDBOX_TEST_STATE_ROOT`; passed in both container runs below) |
+| `SANDBOX_TEST_TMPDIR=<private directory> python3 -B -m unittest tests.test_setup_wrapper -v` (host Python 3.11.2) | Passed: 11 tests, 0 skipped (also passed in `docgen:1.0.0` and Rocky Linux 9 below) |
+| `localhost/docgen:1.0.0` (`Python 3.12.3`, non-root `--userns=keep-id`, native tmpfs `SANDBOX_TEST_TMPDIR`/`SANDBOX_TEST_STATE_ROOT`): `tests.test_agent_profile`, `tests.test_setup_wrapper`, `tests.test_macos_launcher`, `tests.test_image_pins`, `tests.test_setup_runtime` | Passed: 62 tests, 60 ok, 2 skipped (`SetupRuntime`, requires real rootless engine) |
+| Rocky Linux 9 (`21dfb2320b56`, `Python 3.9.25`, non-root `--userns=keep-id`, native tmpfs): `py_compile` of all 9 changed Python files + `tests.test_agent_profile`, `tests.test_setup_wrapper`, `tests.test_macos_launcher`, `tests.test_image_pins`, `tests.test_setup_runtime` | Passed: 9/9 compiled cleanly; 62 tests, 60 ok, 2 skipped (`SetupRuntime`) |
+| `git diff --check`, `bash -n codex-container.sh agent/launcher.sh launcher/core.sh tests/run-runtime.sh`, `python3 -I ../sandbox-container/tools/render_docs.py --target . --tag sandbox-ref-55 --check`, `openspec validate adopt-sandbox-ref-55 --strict` | Passed, clean, valid |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable in the working session (`localhost/codex-cli:latest` absent from session engine image store; session has no outbound registry network to build it) |
+| `bash tests/run-runtime.sh --qualification` | Unavailable in the working session (`localhost/codex-cli:latest` and `localhost/codex-guard-toolchain:development` absent; no outbound registry network) |
+| `bash tests/run-runtime.sh --wrapper` | Unavailable in the working session (`localhost/codex-cli:latest` absent; running `tests.test_wrapper` directly on the `aarch64` host passes `WrapperTests`, while `RestrictedTests` hits the known `aarch64`-host vs `x86_64`-fixture architecture mismatch in `tests/fake_podman.py`) |
+| `bash tests/run-runtime.sh` | Unavailable in the working session (`localhost/codex-cli:latest` absent; no outbound registry network) |
+| `bash tests/run-runtime.sh --network` | Unavailable in the working session (`localhost/codex-cli:latest` and `localhost/codex-guard-toolchain:development` absent; no outbound registry network) |
+| `bash ../sandbox-container/tools/shellcheck.sh .` | Unavailable in the working session (`docker.io/koalaman/shellcheck@sha256:b9389b73…` absent; DNS lookup to `registry-1.docker.io` unavailable offline) |
+| `bash ../sandbox-container/tools/powershell.sh .` | Unavailable in the working session (`localhost/sandbox-tools-powershell:*` absent; `curl` to `www.powershellgallery.com` returned HTTP 502 in restricted session) |
+
+Parallel execution: host Python 3.11.2, `localhost/docgen:1.0.0`, and Rocky Linux 9 (`21dfb2320b56`) ran in parallel on `flash` subagents (`docgen:1.0.0` and Rocky Linux 9 shared the session Podman engine). An initial container wave ran as `uid=0` (expected root-user setup refusals and missing `git`); both container images were rerun in parallel as non-root (`--userns=keep-id --user "$(id -u):$(id -g)"`) with native `tmpfs` temporary/state storage and passed cleanly. Every subagent report was verified against its full log.
+
+Not rerun here (fixture-only shared suites covered by the SHA-256 pin in `tests/test_reference_copy.py` and the reference record in `sandbox-container/docs/validation.md` for `sandbox-ref-55`): `--setup`, `--guard`, `--mux`, `--network-policy`, `--network-feasibility`. (An exploratory run of `tests.test_setup` in this `aarch64` session reproduced only the baseline `aarch64`-host vs `x86_64`-fixture architecture mismatch, fixed-context SELinux mount, read-only container `HOME`, and session `AF_UNIX`/virtiofs limits already documented in `sandbox-container/docs/validation.md` at `sandbox-ref-55`.)
+
+### Follow-up after closure
+
+- on WSL or the native Linux host, from `sandbox-container`: `bash tools/adoption-run.sh ../codex-container sandbox-ref-54 sandbox-ref-55`: pending.
+- on Apple Silicon with rootless `libkrun` Podman Machine (`codex-container.sh` already carries the Darwin dispatch from `sandbox-ref-54`): verify `--container-setup`, `--container-advanced-setup`, and session launch using the `docs/macos.md` checklist: pending.
+- on a Windows host, from `sandbox-container`: `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>`, on Windows PowerShell 5.1: pending.
+- after the five wrapper adoptions: copy Codex's parity row into `sandbox-container` and the other wrappers: pending.

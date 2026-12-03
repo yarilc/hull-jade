@@ -1,82 +1,119 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `sandbox-container` at tag `sandbox-ref-54`
+It is copied unchanged from `sandbox-container` at tag `sandbox-ref-55`
 (`setup/`); Codex values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
 
 Setup is the mandatory first step for new users. Run
-`bash ./codex-container.sh --container-setup` from a reviewed checkout,
-as the non-root Linux/WSL user who will use the sandbox. Podman and its rootless
-dependencies must already be installed. Host Python 3, Bash and GNU coreutils
-are also required. Setup needs terminal stdin/stdout; redirected answers and
+`bash ./codex-container.sh --container-setup` for routine installation, or
+`bash ./codex-container.sh --container-advanced-setup` to choose every setting,
+from a reviewed checkout as the non-root Linux/WSL user who will use the
+sandbox. Podman and its rootless dependencies must already be installed. Host
+Python 3, Bash and GNU coreutils are also required. Both setup commands need
+terminal stdin/stdout and must be used alone; redirected answers and
 combinations with launch flags or Codex arguments are rejected. Help is always
 available through `--container-help` without loading preferences or using Podman.
 
 ## Choices and preparation
 
-The prompts cover network access, account/API authentication for online use,
-shared/fresh isolated state, permission bypass, worktree scope, host CA trust,
-installation/command paths and the Podman endpoint. Provider choices
-select `openai-account` or `openai-api` from the protected packaged policy.
-No API key is needed for account use. First-run setup defaults to provider mode
-with account authentication, shared state,
-ordinary Codex approvals, current workspace only and CA trust off.
-Accept defaults with Enter; invalid choices are requested again. Existing saved
-choices are offered for review on rerun, including a previously selected offline
-or mirror mode. The managed launcher applies the saved network choice. A direct
-invocation with `CODEX_CONTAINER_NETWORK` unset or empty selects `provider`;
-without a protected installation or the saved provider settings it stops with
-setup guidance before engine queries or state creation. Setup is never started
+Use `--container-setup` for routine installation. Press Enter to accept a
+default.
+
+| Question | Default |
+| --- | --- |
+| Agent memory limit | `4g` |
+| Agent CPU limit | `2` |
+| Agent process limit | `512` |
+| Trust a host CA bundle? | `no` |
+| CA bundle file, if trust is enabled | `/etc/ssl/certs/ca-certificates.crt` |
+
+Invalid budget answers are explained and asked again (`0`, `-1`, `max` and
+unitless memory are rejected, so a budget cannot be disabled). On Windows and
+macOS, the CA file must be readable inside the Linux Podman Machine.
+
+Basic setup selects Codex's `provider` mode with account authentication
+(`openai-account`, or a compatible saved provider method on rerun) and enables
+Codex permission bypass (`CODEX_YOLO`). On a fresh installation, basic setup
+uses shared state, the current workspace and the default installation, command
+and runtime paths. On rerun, basic setup proposes the fixed resource and CA
+defaults above, selects `provider` and `CODEX_YOLO`, and reuses applicable
+defaults for omitted choices such as installation location, state, provider
+method and session lifetime. It checks explicit, saved and default Unix
+endpoints for a verified same-host rootless Podman service; if none works, it
+stops with guidance instead of enabling a service or falling back to
+unrestricted networking. Basic setup displays the effective plan and applies it
+directly, refreshing prepared images and recompiling the guard where
+applicable, and skips the optional login prompt (reusing existing credentials
+or printing pending login instructions).
+
+Run `--container-advanced-setup` to choose networking (`offline`, `mirror`,
+`provider`, `unrestricted`), account/API authentication (`openai-account` or
+`openai-api`), shared/fresh isolated state, permission bypass (`CODEX_YOLO`),
+worktree scope, agent budgets and session lifetime, host CA trust,
+installation/command/egress paths, Podman endpoint, refresh/apply confirmation
+and optional account login. Fresh advanced setup defaults to `provider` with
+account authentication, shared state, ordinary Codex approvals, current
+workspace only, budgets `4g`/`2`/`512`, lifetime `0` and CA trust off; reruns
+propose the saved choices, including a previously selected `offline` or `mirror`
+mode. On Windows and macOS, advanced path prompts identify paths inside the
+Linux machine.
+
+The managed launcher applies the saved network choice. A direct invocation with
+`CODEX_CONTAINER_NETWORK` unset or empty selects `provider`; without a
+protected installation or the saved provider settings it stops with setup
+guidance before engine queries or state creation. Setup is never started
 automatically. An explicit empty network override on a managed invocation also
 selects `provider`, never the saved mode; remove the override to use the saved
 choice. Offline and mirror modes cannot reach the OpenAI API.
 
 Network access also offers `mirror`, for operator-approved read-only
 dependencies through the trusted mirror ([Dependency mirror
-profiles](#dependency-mirror-profiles)). It asks for no authentication, and
-setup first asks to acknowledge that approved mirror upstreams can see the
-requested paths and timing; declining offers the network choices again. Mirror
-and provider setup prepare the egress service with the protected mirror catalog
-and its trust and qualification inputs.
+profiles](#dependency-mirror-profiles)). It asks for no authentication, and on
+first use in a protected installation setup asks to acknowledge that approved
+mirror upstreams can see the requested paths and timing; declining stops basic
+setup or returns advanced setup to the network choices. Mirror and provider
+setup prepare the egress service with the protected mirror modules and their
+trust and qualification inputs.
 
-Offline, mirror and provider networking need a same-host Unix Podman service. Before
-the network question, setup checks, without changing
-anything, whether a service answers at `CONTAINER_HOST`, at the saved endpoint
-or at the default endpoint. It also checks whether a usable systemd user manager
+Offline, mirror and provider networking need a same-host Unix Podman service.
+Before prompting in advanced setup, setup checks, without changing anything,
+whether a service answers at `CONTAINER_HOST`, at the saved endpoint or at the
+default endpoint, and whether a usable systemd user manager
 (`systemctl --user show-environment`) could start the user `podman.socket`.
 
 In a Podman machine distribution on WSL both checks succeed only inside the
 PID and mount namespaces of the machine's systemd, where the Windows entry runs
 setup ([Windows with Podman machine](#windows-with-podman-machine)). In a plain
 `wsl.exe` shell of that distribution neither succeeds. When neither check
-succeeds, setup offers only unrestricted networking:
+succeeds, basic setup stops with guidance to make a service available (or use
+`--container-advanced-setup`), while advanced setup offers only unrestricted
+networking:
 
 - it explains why, and asks `Continue with unrestricted networking?`, which
   defaults to no;
 - it saves the local engine as the launch endpoint;
 - it skips the endpoint question.
 
-A saved offline, mirror or provider mode is never changed silently: setup states that
-it cannot be kept and asks for the same confirmation. Declining ends setup
-without changes. To keep a restricted mode, make a service available first,
-then rerun setup:
+A saved offline, mirror or provider mode is never changed silently: basic setup
+refuses to replace it with unrestricted, and advanced setup states that it
+cannot be kept and asks for the same confirmation. Declining ends setup without
+changes. To keep a restricted mode, make a service available first, then rerun
+setup:
 
 - start a foreground `podman system service` with a private runtime directory;
 - or set `CONTAINER_HOST` to the `unix://` endpoint of an existing same-host
   service.
 
-After the worktree question, setup asks for the agent budgets and lifetime:
-`Agent memory limit` (default `4g`), `Agent CPU limit` (default `2`),
-`Agent process limit` (default `512`) and `Session lifetime in seconds, 0
-disables` (default `0`). Invalid answers are explained and asked again; `0`,
-`-1`, `max` and unitless memory are rejected, so a budget cannot be disabled.
-The setup plan lists the values. They are saved in schema 3 preferences and
+The setup plan lists all four budget and lifetime values (`Agent memory limit`,
+`Agent CPU limit`, `Agent process limit` and `Session lifetime in seconds`).
+They are saved in schema 3 preferences and
 supplied by the managed launcher as `CODEX_CONTAINER_MEMORY_LIMIT`,
 `CODEX_CONTAINER_CPU_LIMIT`, `CODEX_CONTAINER_PIDS_LIMIT` and
 `CODEX_CONTAINER_RUN_TIMEOUT` unless those are exported. Smoke and
-qualification use the saved values. To change a budget, rerun setup; an
+qualification use the saved values. To change a budget or lifetime, rerun
+setup (`--container-advanced-setup` for lifetime or custom settings); an
 exported different value makes restricted launches stop until
 `--container-qualify` is run with the same environment. Preferences saved by an
 earlier release are upgraded: schema 1 gets the default budgets proposed, and
@@ -118,17 +155,23 @@ Host/authority, shared-service routing and provider forwarding remain opaque;
 this does not guarantee exclusive access to OpenAI applications. Allowed
 services can still receive session data.
 
-Selecting provider mode prints a residual-exfiltration notice listing the hosts
-of each profile (`account: auth.openai.com, chatgpt.com`;
+On first use of provider mode in a protected installation, setup prints a
+residual-exfiltration notice listing the hosts of each profile
+(`account: auth.openai.com, chatgpt.com, developers.openai.com`;
 `api: api.openai.com`) and asks `Acknowledge that allowed provider hosts can
-receive data sent with foreign credentials? (yes/no)`. Destination binding cannot
-tell your credentials from attacker-supplied ones, so a prompt-injected agent can
-send workspace data to an allowed host with a foreign API key or account. Answering
-`no` returns to the network-mode question; no other mode is chosen for you. The
-acknowledgement is required on every setup run that selects provider mode,
-and is not saved. Only offline
-mode removes this channel; see
-[Residual exfiltration](network-contract.md#residual-exfiltration-to-allowed-services).
+receive data sent with foreign credentials? (yes/no)`. Destination binding
+cannot tell your credentials from attacker-supplied ones, so a prompt-injected
+agent can send workspace data to an allowed host with a foreign API key or
+account. Answering `no` stops basic setup before installation preparation and
+returns advanced setup to the network-mode question; no other mode is chosen
+for you. Acceptance is recorded independently for `provider` and `mirror` in
+`<installation>/network-acknowledgements.json` under the protected installation
+root, outside release directories, and reused by both `--container-setup` and
+`--container-advanced-setup` across reruns, upgrades and release rollbacks.
+Existing installations without that record prompt once on the next provider or
+mirror selection. The managed launcher neither reads that record for admission
+nor treats it as an environment override. Only offline mode removes this
+channel; see [Limits](network-contract.md#limits).
 
 The candidate image and protected release must both implement
 `tls-clienthello-sni-v2`; missing/old enforcement identity fails readiness before
@@ -234,30 +277,32 @@ the saved endpoint is `local`, setup proposes `default` instead. TCP/SSH, named 
 remote engines remain unsupported. Bind/build paths must exist at their real
 absolute paths on that same Linux host, including when running from a container.
 
-When available, setup can run `systemctl --user enable --now podman.socket`
+When available, advanced setup can run `systemctl --user enable --now podman.socket`
 after separate confirmation. This persistent user-service change gives no
-session access to the socket. Without a working user manager, setup
+session access to the socket. Without a working user manager, advanced setup
 prints foreground `podman system service --time=0` instructions and stays
 incomplete until an endpoint is verified. It does not leave a background daemon
 or repair an administrator-owned `/run` directory. A service enabled before
 later cancellation is reported and retained, since other clients may use it.
 
-Review the settings and image plan before approving preparation. A separate
-refresh question allows rebuilding prepared images/guard. Builds and pulls are
-host maintenance: their network traffic, including build-time package downloads,
-is outside runtime egress filtering even when the chosen session mode is offline.
-Consent grants exact maintenance authorization only to these preparation
-commands. It is not saved or enabled for subsequent ordinary launches.
+Basic setup displays the effective plan and then applies it, refreshing
+prepared images and recompiling the guard where applicable. Advanced setup
+offers separate refresh and apply questions before preparation. Builds and
+pulls are host maintenance: their network traffic, including build-time package
+downloads, is outside runtime egress filtering even when the chosen session
+mode is offline. Maintenance authorization applies only to the preparation
+commands in that setup run. It is not saved or enabled for subsequent ordinary
+launches.
 
 Every mode needs a runtime image; restricted modes also need the static guard
 and its digest manifest. Provider additionally needs the immutable proxy image,
-selected policy and private egress runtime directory. Setup reuses inspected
-artifacts when suitable and prepares missing ones from the existing recipes.
-Compiler tools are installed only in the pinned toolchain image. Compilation
-uses that immutable image without networking. Failed recipe/package acquisition
-does not change pins automatically; resolve the reported maintenance stage and
-rerun. Unrestricted mode skips the guard/toolchain/proxy, and offline skips the
-provider proxy/authentication.
+selected policy and private egress runtime directory. Advanced setup reuses
+inspected artifacts when suitable and prepares missing ones from the existing
+recipes. Compiler tools are installed only in the pinned toolchain image.
+Compilation uses that immutable image without networking. Failed
+recipe/package acquisition does not change pins automatically; resolve the
+reported maintenance stage and rerun. Unrestricted mode skips the
+guard/toolchain/proxy, and offline skips the provider proxy/authentication.
 
 Every mode also gets the session container engine image, which sessions run
 when the toolchain library holds image toolchains. Setup builds it from
@@ -466,6 +511,7 @@ cd /path/to/my-project
 "$HOME/.local/bin/codex-container"
 "$HOME/.local/bin/codex-container" --container-shell
 "$HOME/.local/bin/codex-container" --container-setup
+"$HOME/.local/bin/codex-container" --container-advanced-setup
 ```
 
 Setup does not edit shell startup files. If the command directory is absent from
@@ -544,6 +590,7 @@ interactive window:
 
 ```powershell
 .\codex-container.ps1 --container-setup
+.\codex-container.ps1 --container-advanced-setup
 ```
 
 The entry first checks these things, and stops with status 1 when one fails:
@@ -561,9 +608,10 @@ The entry first checks these things, and stops with status 1 when one fails:
   (status 125). Run `wsl --terminate podman-machine-default`, then start the
   machine with Podman.
 
-It then runs `bash codex-container.sh --container-setup` inside that
-distribution as its user (`user`, or `CODEX_CONTAINER_WSL_USER`), starting in
-the checkout's drive mount, for example `/mnt/c/Work/codex-container`.
+It then runs `bash codex-container.sh --container-setup` (or
+`--container-advanced-setup`) inside that distribution as its user (`user`, or
+`CODEX_CONTAINER_WSL_USER`), starting in the checkout's drive mount, for
+example `/mnt/c/Work/codex-container`.
 
 Setup runs through the checkout's `launcher/windows/enter.sh`. The machine runs
 systemd, its user manager and the Podman service in PID and mount namespaces
@@ -592,16 +640,20 @@ PowerShell too:
 - the API method asks to set `$env:OPENAI_API_KEY = '...'` in PowerShell
   before `codex-container.ps1`. The entry forwards that variable by name.
 
-The device-code login that setup offers runs in the machine. Open its URL in a
-Windows browser and enter the code. Its credentials stay in the machine user's
-Codex state (`~/.codex` in shared state mode), separate from Codex on Windows.
+Basic setup skips the optional login prompt and prints
+`codex-container.ps1 login --device-auth` when authentication is pending;
+advanced setup offers the optional device-code login directly inside the
+machine. Open its URL in a Windows browser and enter the code. Its credentials
+stay in the machine user's Codex state (`~/.codex` in shared state mode),
+separate from Codex on Windows.
 
 `.\codex-container.ps1 --container-install` runs the same checks, copies
 the checkout's setup inputs and Windows scripts into
 `%LOCALAPPDATA%\Programs\codex-container`, adds that folder to the user
-`PATH`, and then runs setup from that copy. Later, `codex-container
---container-setup` also runs from the installed copy, so the checkout can be
-deleted.
+`PATH`, and then runs basic setup from that copy. Later, both
+`codex-container --container-setup` and
+`codex-container --container-advanced-setup` run from the installed copy, so
+the checkout can be deleted.
 
 Setup then works as on Linux:
 
@@ -609,16 +661,18 @@ Setup then works as on Linux:
   the state go to the distribution's native storage, at the default paths
   above;
 - setup finds the machine's own service at
-  `/run/user/<uid>/podman/podman.sock`, so it offers provider, offline and
-  unrestricted networking, with provider and the account method as the default (see
-  [Choices and preparation](#choices-and-preparation));
-- host CA trust offers the machine's system bundle. On a network that
-  intercepts TLS, that bundle contains the interception CA only after
-  `podman machine set --import-native-ca` (Podman 6.0 or later), which fails
-  while the machine runs: stop it first. Podman then imports the CAs that
-  Windows trusts at every machine start and runs `update-ca-trust`. Run it
-  before setup, then answer yes to host CA trust and keep the proposed bundle;
-  otherwise pulls, builds and sessions fail certificate verification.
+  `/run/user/<uid>/podman/podman.sock`. Basic setup selects Codex's `provider`
+  mode with account authentication; advanced setup offers every mode the
+  profile allows (see [Choices and preparation](#choices-and-preparation));
+- host CA trust asks for a bundle path readable inside the Linux machine. On a
+  network that intercepts TLS, the machine's system bundle contains the
+  interception CA only after `podman machine set --import-native-ca` (Podman
+  6.0 or later), which fails while the machine runs: stop it first. Podman then
+  imports the CAs that Windows trusts at every machine start and runs
+  `update-ca-trust`. Run it before setup, then answer yes to host CA trust and
+  give the imported bundle path inside the machine if it differs from the
+  proposed path; otherwise pulls, builds and sessions fail certificate
+  verification.
   [Trusting a Host CA on Windows](windows.md#trusting-a-host-ca-on-windows)
   gives the commands;
 - the engine uses the `cgroupfs` manager: the memory and CPU budgets are not
@@ -630,8 +684,8 @@ After a successful setup the entry says to start sessions with
 `codex-container.ps1` from a project directory. A launch looks for the
 installation at `~/.local/lib/codex-container` in the distribution. When
 setup installed it elsewhere, set `CODEX_CONTAINER_WSL_INSTALLATION` to that
-absolute path. When the machine is recreated, the installation is gone, and a
-launch asks to rerun setup.
+absolute path before running basic setup or launching. When the machine is
+recreated, the installation is gone, and a launch asks to rerun setup.
 
 ## Readiness and authentication
 
@@ -651,13 +705,14 @@ Completion distinguishes:
 | `Sandbox: ready`, authentication not applicable | Offline sandbox is usable without provider authentication. |
 | setup incomplete | A prerequisite/preparation/smoke step failed. Setup returns nonzero and leaves the last activated release selected. |
 
-Account users can reuse shared state or accept the optional
-`codex login --device-auth` in the selected sandbox. Device-code login must be
-enabled in the ChatGPT security settings or workspace permissions. Codex
-displays the code and verification URL directly and owns credential
-persistence; setup never captures codes, credential-bearing URLs or tokens.
-Browser sign-in through a callback on `localhost:1455` is unsupported: no port is
-published. Login cancellation or failure leaves a ready sandbox with
+Account users can reuse shared state or run `codex login --device-auth` in the
+selected sandbox (advanced setup offers it interactively; basic setup skips the
+login prompt and prints the command below when authentication is pending).
+Device-code login must be enabled in the ChatGPT security settings or workspace
+permissions. Codex displays the code and verification URL directly and owns
+credential persistence; setup never captures codes, credential-bearing URLs or
+tokens. Browser sign-in through a callback on `localhost:1455` is unsupported:
+no port is published. Login cancellation or failure leaves a ready sandbox with
 authentication pending. To log in later:
 
 ```bash
@@ -702,14 +757,16 @@ The `container-setup` requirement coverage is:
 
 | Requirement | Verification |
 | --- | --- |
-| Dedicated interactive setup invocation | PTY early-dispatch, mixed-argument/pipeline rejection and help precedence tests |
-| Workflow questionnaire with explicit defaults | Default/retry/conflict PTY checks; saved-choice rerun; real provider/offline/unrestricted paths |
-| Setup without a launch service offers only unrestricted networking | Probe order and user-manager unit tests; confirmed, declined and saved-offline questionnaires; real-wrapper PTY run with a failing `systemctl` |
-| Optional authority requires deliberate selection | Questionnaire without delegation; separate service confirmation; saved worktree/TTY checks |
+| Basic setup questions and defaults | Basic PTY tests for default budgets, CA opt-in, Codex `provider`/`account`/`CODEX_YOLO`, skipped advanced/login prompts and machine-path prompts |
+| Dedicated interactive setup invocation | PTY early-dispatch, mixed-argument/pipeline rejection and help precedence tests for both `--container-setup` and `--container-advanced-setup` |
+| Workflow questionnaire with explicit defaults | Basic and advanced default/retry/conflict PTY checks; saved-choice rerun; real provider/offline/unrestricted paths |
+| Provider residual exfiltration acknowledgement | First-use persistence in `network-acknowledgements.json`, independent `provider`/`mirror` tracking, reuse across both commands and failed refresh |
+| Setup without a launch service offers only unrestricted networking | Basic missing-service stop without fallback; advanced probe order, user-manager unit tests, confirmed/declined/saved-offline questionnaires and failing-`systemctl` PTY run |
+| Optional authority requires deliberate selection | Advanced questionnaire without delegation; basic Codex YOLO enablement; separate service confirmation; saved worktree/TTY checks |
 | Saved delegation preferences are migrated | Schema 2 preferences with delegation migrated by setup with a notice; managed launches refused until then |
 | Installed host prerequisites only | Missing command, unsupported context/platform and strict failed/malformed engine-response tests |
-| User-scoped Podman service preparation | Synthetic accepted/declined/unavailable systemd and exact-endpoint tests; real existing-service reuse |
-| Reviewed setup mutations and maintenance | Declined plan has no filesystem/image mutation; scoped maintenance/environment tests |
+| User-scoped Podman service preparation | Basic verified-endpoint checks; advanced accepted/declined/unavailable systemd and exact-endpoint tests; real existing-service reuse |
+| Reviewed setup mutations and maintenance | Basic automatic refresh/apply with failed-refresh rollback; declined advanced plan has no filesystem/image mutation; scoped maintenance/environment tests |
 | Protected complete installation | Native manifest copy from Windows checkout; path/ancestor/overlap/state/privacy checks |
 | Installation inputs with carriage returns are refused | CRLF manifest input refused before a release exists, with the LF re-checkout command |
 | Mode-specific image and guard preparation | Inspection/recipe pin/build failure/guard preflight tests; real compilation and provider/offline/unrestricted smoke |
