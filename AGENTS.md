@@ -16,9 +16,23 @@
   `launcher/windows/bootstrap.sh`, and runs sessions and setup in the machine's
   systemd namespaces through `launcher/windows/enter.sh`. Windows supports
   every network mode that setup prepared; host Podman delegation was removed
-  there as on Linux. See the README's Windows section.
+  there as on Linux. See `docs/windows.md`.
+- The Bash entry dispatches macOS to `launcher/macos/entry.py`. The shared
+  `launcher/macos/guest.py` stages setup inputs and enters the protected
+  release on the selected rootless Apple Silicon Podman Machine. After a
+  completed setup the entry installs a private copy of the setup inputs in
+  `~/.local/lib/codex-container` on the Mac and the managed command
+  `~/.local/bin/codex-container`, and prints the `~/.zshrc` `PATH` line
+  without editing it. The Mac launcher and its installed copy, the command,
+  connection state and private guest files must stay outside the effective
+  writable project scope.
 - `Containerfile` defines the Codex runtime image and bundled tools.
-- `README.md` documents setup, usage, and security considerations.
+- `README.md` and `docs/{linux,macos,windows,toolchains,mirrors,security}.md`
+  are rendered from `sandbox-container`'s templates with `agent/profile.json`
+  and `agent/readme-notes.md` (`tools/render_docs.py` there, run by
+  `tools/propagate.py --apply`). Put Codex-specific text in
+  `agent/readme-notes.md`; edits to the rendered files are overwritten at the
+  next adoption.
 - `openspec/specs/` contains current behavior contracts; `openspec/changes/`
   holds active proposals and dated archives.
 - `tests/` contains synthetic wrapper tests and opted-in real Podman checks.
@@ -33,8 +47,9 @@
   `session.py` helper); `setup/` holds the shared guided setup (`setup.py`,
   `common.py`, `launch.py`, `smoke.py`), the `diagnostics.py` stderr filter,
   the operator toolchain library (`toolchains.py`, mounted read-only at
-  `/toolchains`) and the dependency mirror library (`mirrors.py` and its
-  `mirror-catalog/`); `docs/setup.md` documents it.
+  `/toolchains`) and the dependency mirror library (`mirrors.py`); recipes
+  and mirror profiles are files the operator passes by path, and no catalog
+  is bundled. `docs/setup.md` documents it.
 
 ## Shared and agent-specific files
 
@@ -46,8 +61,8 @@
 `test_qualification.py`, `test_guard.py`, `test_session.py`,
 `test_network_feasibility.py`, `test_engine.py`, `test_toolchains.py`,
 `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_mirror_profiles.py`,
-`test_dependency_mirror.py`, `guard_terminal_probe.py` and their fixtures) are copied unchanged from
-`sandbox-container` at tag `sandbox-ref-38`. Never edit them here and never add an
+`test_dependency_mirror.py`, `test_macos_launcher.py`, `guard_terminal_probe.py` and their fixtures) are copied unchanged from
+`sandbox-container` at tag `sandbox-ref-54`. Never edit them here and never add an
 agent identifier (`codex`, `openai`) to them: fix a defect in `sandbox-container`
 first, then copy the files again and update the manifest in
 `tests/test_reference_copy.py`. Codex values come only from `agent/`, the
@@ -208,26 +223,34 @@ only `AGENTS.md`.
 
 ## Testing Guidelines
 
+An adoption of a reference tag runs the checklist that `tools/propagate.py`
+of `sandbox-container` prints for it: the host unit tests of the reference
+copy, the alignment and the agent profile, and the runner modes that exercise
+Codex's own image, profile and tests. The shared tests that use only the
+fixture profiles are not rerun here; the SHA-256 pin and the reference's record
+are their evidence. A change to Codex's own files runs the modules and modes
+that exercise them, for example `python3 -B -m unittest discover -s tests -p
+test_wrapper.py -v` for the agent part or `bash tests/run-runtime.sh --network`
+for the provider runtime.
+
 Tests use Python's standard-library `unittest`; there is no coverage threshold.
-Every script change must
-pass syntax and whitespace checks. Verify argument order and boundaries,
-default/parent mounts, spaces, symlinks, and shell mode. With usable Podman,
-check image build, Codex startup, isolated `CODEX_HOME` persistence, local Git
-worktrees, and child-container bind mounts through the session container engine. Use disposable local repositories
-and configuration; record unavailable checks separately from mock results.
-Run `bash tests/run-runtime.sh --wrapper` for the shared launcher and wrapper suites in a runner
-container (the agent sandbox mounts `/tmp` noexec and cannot bind Unix sockets
-on its workspace), `--shared` for the copied shared suites and
-`tests/test_reference_copy.py`, and `--network-policy`, `--mux`,
+Every script change must pass `bash -n` and `git diff --check`; run
+`test_image_pins.py` after any `Containerfile` change. Verify argument order
+and boundaries, default/parent mounts, spaces, symlinks, and shell mode. With
+usable Podman, check image build, Codex startup, isolated `CODEX_HOME`
+persistence, local Git worktrees, and child-container bind mounts through the
+session container engine. Use disposable local repositories and configuration;
+record unavailable checks separately from mock results.
+`bash tests/run-runtime.sh` runs the runtime suites in a runner container (the
+agent sandbox mounts `/tmp` noexec and cannot bind Unix sockets on its
+workspace): `--wrapper` runs Codex's agent-part tests (`tests/test_wrapper.py`),
+the default mode `tests/test_runtime.py`, and `--network-policy`, `--mux`,
 `--network-feasibility`, `--qualification`, `--guard`, `--network`, `--setup`
-(shared `test_setup.py`) and `--setup-runtime` for the
-real rootless acceptance modes. `--guard` and `--network` need the toolchain
-image `localhost/codex-guard-toolchain:development`; see `network/README.md`.
-Standard-library Python tests live in `tests/`. Run wrapper checks with
-`python3 -B -m unittest discover -s tests -p test_launcher.py -v`,
-`-p test_wrapper.py -v` and `test_image_pins.py`. Real runtime
-checks require opt-in via `CODEX_RUNTIME_TESTS=1`, a built image, a same-host
-rootless service, and private host-visible `CODEX_TEST_ROOT`, or use
+(shared `test_setup.py`) and `--setup-runtime` the real rootless acceptance
+modes. `--guard` and `--network` need the toolchain image
+`localhost/codex-guard-toolchain:development`; see `network/README.md`. Real
+runtime checks require opt-in via `CODEX_RUNTIME_TESTS=1`, a built image, a
+same-host rootless service, and private host-visible `CODEX_TEST_ROOT`, or use
 `bash tests/run-runtime.sh` for disposable native Linux volume storage. Use a
 pseudo-terminal for interactive checks and pipes/files for nonterminal checks.
 Cover concurrent reservation, signals, owned cleanup, and exit 125. Record results and
@@ -302,4 +325,5 @@ mask `/run/secrets` and `/dev/shm` with empty read-only tmpfs mounts and leave
 `--read-only-tmpfs=false` or a writable `/dev/shm`. The runtime recipe fetches
 Debian packages over verified HTTPS only; the host CA reaches builds only as the
 `build-ca` secret. Image inputs are pinned in
-`Containerfile` and change only through the README update procedure.
+`Containerfile` and change only through the procedure "Updating pinned image
+inputs" in the README's Codex notes (`agent/readme-notes.md`).

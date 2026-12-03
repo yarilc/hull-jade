@@ -274,8 +274,22 @@ class RestrictedTests(WrapperTests):
                 self.assertNotIn(BYPASS, create)
 
     def test_qualification_probe_receives_no_codex_arguments(self):
-        # The shared synthetic installation's control answers qualification-input.
-        result = self.run_offline('--container-qualify-probe', CODEX_YOLO='1')
+        # The shared synthetic installation's control answers qualification-input. Since
+        # sandbox-ref-54 the offline probe runs only in the gate's canonical scratch tree
+        # beside the installation, as the gate creates it (network/session.py).
+        installation = self.wrapper.parent
+        for name in ('qualification_probe.py', 'qualification_runtime.py'):
+            shutil.copyfile(ROOT / 'network' / name, installation / 'network' / name)
+        phase = installation.parent / ('.codex-container-qualification-' + 'e' * 32 + '-test') / 'isolated'
+        self.project, home = phase / 'project', phase / 'home'
+        for path in (phase.parent, phase, self.project, home):
+            path.mkdir(mode=0o700)
+        input_file = phase / 'input.json'
+        input_file.write_text('{}')
+        input_file.chmod(0o600)
+        result = self.run_offline('--container-qualify-probe', CODEX_YOLO='1', HOME=str(home),
+                                  CODEX_CONTAINER_STATE_DIR=str(phase / 'state'),
+                                  CODEX_CONTAINER_QUALIFICATION_INPUT=str(input_file))
         self.assertEqual(result.returncode, 0, result.stderr)
         create = self.agent_create()
         self.assertEqual(self.tail(create), ['/usr/bin/python3', '-I', '/opt/sandbox-egress/qualification_probe.py',
