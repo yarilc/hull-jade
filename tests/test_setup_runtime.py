@@ -75,11 +75,16 @@ class SetupRuntime(unittest.TestCase):
         for tag in self.tags:
             subprocess.run(['podman', 'image', 'rm', tag], capture_output=True, timeout=30)
 
+    def acknowledged_modes(self):
+        record = self.root / 'network-acknowledgements.json'
+        return set(json.loads(record.read_text())) if record.is_file() else set()
+
     def answers(self, mode, ca=False):
         answers = [('Protected native installation directory', str(self.root)), ('Network mode', mode)]
-        if mode == 'provider':
+        acknowledged = self.acknowledged_modes()
+        if mode == 'provider' and mode not in acknowledged:
             answers += [('Acknowledge that allowed provider hosts', 'yes')]
-        elif mode == 'mirror':
+        elif mode == 'mirror' and mode not in acknowledged:
             answers += [('Acknowledge that approved mirror upstreams', 'yes')]
         # As in setup, only provider and unrestricted ask for an authentication method.
         if mode in ('provider', 'unrestricted'):
@@ -106,7 +111,7 @@ class SetupRuntime(unittest.TestCase):
         answers = self.answers(mode, ca=ca)
         if mode != 'offline' and login_prompt:
             answers += [('Run Codex account login now?', 'no')]
-        return pty_run(['bash', str(source / 'codex-container.sh'), '--container-setup'],
+        return pty_run(['bash', str(source / 'codex-container.sh'), '--container-advanced-setup'],
                        self.env, self.workspace, answers, timeout=180)
 
     def test_fresh_provider_new_terminal_rerun_offline_and_failed_update(self):
@@ -122,6 +127,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertIn('Sandbox: ready', output)
         self.assertIn('Authentication: pending', output)
         self.assertIn('Sandbox qualification: locally-qualified', output)
+        self.assertEqual(json.loads((self.root / 'network-acknowledgements.json').read_text()), ['provider'])
         release = (self.root / 'current').resolve()
         reports = list((release / 'qualification').glob('*.json'))
         self.assertEqual(len(reports), 1)
@@ -159,6 +165,7 @@ class SetupRuntime(unittest.TestCase):
         code, output = self.setup_run('provider', source=old_source, login_prompt=False)
         self.assertNotEqual(code, 0, output)
         self.assertIn('setup incomplete', output)
+        self.assertNotIn('Acknowledge that allowed provider hosts', output)
         self.assertEqual((self.root / 'current').resolve(), release)
         self.assertEqual(report.read_bytes(), original_report)
         self.assertEqual(set(self.root.joinpath('releases').iterdir()), old_candidates)
@@ -168,6 +175,8 @@ class SetupRuntime(unittest.TestCase):
                 self.tags.add(line.split('Prepared runtime image tag: ', 1)[1].strip())
         code, output = self.setup_run('provider')
         self.assertEqual(code, 0, output)
+        self.assertNotIn('Acknowledge that allowed provider hosts', output)
+        self.assertEqual(json.loads((self.root / 'network-acknowledgements.json').read_text()), ['provider'])
         second = (self.root / 'current').resolve()
         self.assertNotEqual(release, second)
         self.assertEqual((second / 'network/bin/sandbox-egress-guard').read_bytes(), guard)

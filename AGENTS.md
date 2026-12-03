@@ -62,7 +62,7 @@
 `test_network_feasibility.py`, `test_engine.py`, `test_toolchains.py`,
 `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_mirror_profiles.py`,
 `test_dependency_mirror.py`, `test_macos_launcher.py`, `guard_terminal_probe.py` and their fixtures) are copied unchanged from
-`sandbox-container` at tag `sandbox-ref-54`. Never edit them here and never add an
+`sandbox-container` at tag `sandbox-ref-55`. Never edit them here and never add an
 agent identifier (`codex`, `openai`) to them: fix a defect in `sandbox-container`
 first, then copy the files again and update the manifest in
 `tests/test_reference_copy.py`. Codex values come only from `agent/`, the
@@ -81,7 +81,8 @@ re-implements the restricted lifecycle inline.
 Run from the repository root:
 
 ```bash
-bash ./codex-container.sh --container-setup  # Guided setup and managed launcher
+bash ./codex-container.sh --container-setup          # Basic guided setup and managed launcher
+bash ./codex-container.sh --container-advanced-setup # Full setup questionnaire and options
 export CODEX_CONTAINER_NETWORK=unrestricted   # direct launches: offline/mirror/provider/unrestricted
 CODEX_CONTAINER_MAINTENANCE=1 ./codex-container.sh --container-build  # Build only, then exit
 ./codex-container.sh                    # Start in the current workspace
