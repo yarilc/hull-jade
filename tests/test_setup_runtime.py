@@ -1,4 +1,5 @@
 """Opt-in real WSL setup acceptance; no credentials or user-service mutations."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -44,6 +45,9 @@ class SetupRuntime(unittest.TestCase):
         shim = shim_dir / 'podman'
         shim.write_text('#!/usr/bin/env python3\nimport os,sys\nfrom pathlib import Path\n'
             + 'args=sys.argv[1:]\n'
+            + "if (os.environ.get('CODEX_TEST_REJECT_QUALIFICATION') == '1' and args[:2] == ['network','create']\n"
+            + "    and any(arg.startswith('codex-container-qualification-') for arg in args[2:])):\n"
+            + " print('synthetic qualification network refusal', file=sys.stderr); sys.exit(125)\n"
             + "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/codex-cli:latest', prepared_runtime)) + ": sys.exit(0)\n"
             + "if args[:2] == ['image','inspect'] and '{{.Id}}' in args and args[-1] in " + repr(('localhost/codex-cli:latest', prepared_runtime)) + ":\n"
             + ' print(' + repr(prepared_runtime) + '); sys.exit(0)\n'
@@ -114,6 +118,48 @@ class SetupRuntime(unittest.TestCase):
         return pty_run(['bash', str(source / 'codex-container.sh'), '--container-advanced-setup'],
                        self.env, self.workspace, answers, timeout=180)
 
+    def check_managed_api_bootstrap(self, release, launch_env, ca_digest):
+        profile = REAL_PROFILE.policy_profile('api')
+        api_env = launch_env | {REAL_PROFILE.env('NETWORK_PROFILE'): profile}
+        report_dir = release / 'qualification'
+        before = {path: path.read_bytes() for path in report_dir.glob('*.json')}
+        self.assertTrue(before)
+        refused = subprocess.run([str(self.command), '--version'], cwd=self.workspace,
+                                 env=api_env | {'CODEX_TEST_REJECT_QUALIFICATION': '1'},
+                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=360)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn('status=qualification-required', refused.stderr)
+        self.assertIn('synthetic qualification network refusal', refused.stderr)
+        self.assertNotIn('codex-cli', refused.stdout)
+        self.assertEqual({path: path.read_bytes() for path in report_dir.glob('*.json')}, before)
+
+        command = [str(self.command), '--container-shell']
+        marker = 'CODEX_BOOTSTRAP_INPUT_OK'
+        progress = 'running local qualification before starting the session'
+        qualified = subprocess.run(command, cwd=self.workspace, env=api_env, input=f'printf {marker}\n',
+                                   capture_output=True, text=True, timeout=360)
+        self.assertEqual(qualified.returncode, 0, qualified.stdout + qualified.stderr)
+        self.assertIn(progress, qualified.stderr)
+        self.assertIn(marker, qualified.stdout)
+        reports = set(report_dir.glob('*.json')) - before.keys()
+        self.assertEqual(len(reports), 1)
+        report = reports.pop()
+        evidence = json.loads(report.read_bytes())
+        identity = evidence['identity']
+        self.assertEqual((identity['mode'], identity['profile']), ('provider', profile))
+        self.assertEqual(identity['security']['ca'], ca_digest)
+
+        repeated = subprocess.run(command, cwd=self.workspace, env=api_env, input=f'printf {marker}\n',
+                                  capture_output=True, text=True, timeout=360)
+        self.assertEqual(repeated.returncode, 0, repeated.stdout + repeated.stderr)
+        self.assertIn(marker, repeated.stdout)
+        if evidence['reusable']:
+            self.assertNotIn(progress, repeated.stderr)
+            self.assertEqual(json.loads(report.read_bytes()), evidence)
+        else:
+            self.assertIn(progress, repeated.stderr)
+        self.assertFalse(list(release.parent.glob('.qualification-ca-*')))
+
     def test_fresh_provider_new_terminal_rerun_offline_and_failed_update(self):
         # Regression: a caller-owned 0755 root from manual installation is
         # protected but not private. Preserve it without chmod or replacement.
@@ -132,23 +178,28 @@ class SetupRuntime(unittest.TestCase):
         reports = list((release / 'qualification').glob('*.json'))
         self.assertEqual(len(reports), 1)
         report = reports[0]
-        original_report = report.read_bytes()
-        self.assertEqual(json.loads(original_report)['identity']['mode'], 'provider')
+        account_identity = json.loads(report.read_bytes())['identity']
+        self.assertEqual((account_identity['mode'], account_identity['profile']), ('provider', 'openai-account'))
         self.assertEqual(report.stat().st_mode & 0o777, 0o600)
         first = json.loads((release / 'setup.json').read_text())
         self.tags.add(first['image'])
         self.assertEqual(first['network'], 'provider')
+        self.assertTrue(first['trust_ca'])
+        ca_digest = hashlib.sha256(Path(first['ca_bundle']).read_bytes()).hexdigest()
+        self.assertEqual(account_identity['security']['ca'], ca_digest)
         guard = (release / 'network/bin/sandbox-egress-guard').read_bytes()
         # No exported wrapper/network settings in this fresh launch environment.
+        launch_env = {'PATH': self.env['PATH'], 'HOME': self.env['HOME']}
         result = subprocess.run([str(self.command), '--version'], cwd=self.workspace,
-                                env={'PATH': self.env['PATH'], 'HOME': self.env['HOME']},
-                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+                                env=launch_env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=360)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('codex-cli 0.169.0', result.stdout)
         self.assertIn('enforced revision=abi3-seccomp-mux-v2', result.stderr)
         self.assertRegex(result.stderr, r'(INFO\[\d+\] Should restart: false|level=info msg="Should restart: false")')
         self.assertNotRegex(result.stderr, r'ERRO\[\d+\] Should restart: false')
         self.assertNotIn('level=error msg="Should restart: false"', result.stderr)
+        original_report = report.read_bytes()
+        self.check_managed_api_bootstrap(release, launch_env, ca_digest)
         # An otherwise complete candidate with historical proxy readiness must
         # fail smoke before changing the managed current release.
         old_source = self.base / 'old-proxy-source'

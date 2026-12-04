@@ -11,21 +11,28 @@
   session lifecycle; `docs/launcher-contract.md` in `sandbox-container` is its
   contract.
 - `codex-container.ps1` is the thin Windows entry, identical in every
-  wrapper: it runs the shared shim `launcher/windows/core.ps1`, which starts
-  the managed installation inside a Podman machine's WSL distribution through
+  wrapper: it runs `launcher/windows/core.ps1`, which uses
+  `launcher/windows/machine.ps1` to manage the dedicated `sandboxes` Podman
+  Machine and starts the managed installation in its WSL distribution through
   `launcher/windows/bootstrap.sh`, and runs sessions and setup in the machine's
   systemd namespaces through `launcher/windows/enter.sh`. Windows supports
   every network mode that setup prepared; host Podman delegation was removed
   there as on Linux. See `docs/windows.md`.
 - The Bash entry dispatches macOS to `launcher/macos/entry.py`. The shared
-  `launcher/macos/guest.py` stages setup inputs and enters the protected
-  release on the selected rootless Apple Silicon Podman Machine. After a
+  `launcher/macos/machine.py` manages the dedicated rootless Apple Silicon
+  `sandboxes` Podman Machine. `launcher/macos/guest.py` stages setup inputs
+  and enters the protected release under the machine's session lease. After a
   completed setup the entry installs a private copy of the setup inputs in
   `~/.local/lib/codex-container` on the Mac and the managed command
   `~/.local/bin/codex-container`, and prints the `~/.zshrc` `PATH` line
   without editing it. The Mac launcher and its installed copy, the command,
   connection state and private guest files must stay outside the effective
-  writable project scope.
+  writable project scope. Both desktop entries detach stdin for Podman
+  Machine operations, capture host CA trust before boot, and pass the choice
+  to guest setup. Configuration and isolated state persist in
+  `~/.config/sandboxes/codex-container/{config,state}` on the host. The host
+  sandbox root also holds portable `preferences.json`, shared mirror
+  profiles, and toolchain recipes for machine recovery.
 - `Containerfile` defines the Codex runtime image and bundled tools.
 - `README.md` and `docs/{linux,macos,windows,toolchains,mirrors,security}.md`
   are rendered from `sandbox-container`'s templates with `agent/profile.json`
@@ -62,7 +69,7 @@
 `test_network_feasibility.py`, `test_engine.py`, `test_toolchains.py`,
 `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_mirror_profiles.py`,
 `test_dependency_mirror.py`, `test_macos_launcher.py`, `guard_terminal_probe.py` and their fixtures) are copied unchanged from
-`sandbox-container` at tag `sandbox-ref-55`. Never edit them here and never add an
+`sandbox-container` at tag `sandbox-ref-57`. Never edit them here and never add an
 agent identifier (`codex`, `openai`) to them: fix a defect in `sandbox-container`
 first, then copy the files again and update the manifest in
 `tests/test_reference_copy.py`. Codex values come only from `agent/`, the
@@ -126,8 +133,9 @@ command stays installed as the engine's client; without an engine the session
 has no `CONTAINER_HOST`.
 Both Codex and shell modes use a read-only image root with writable workspace,
 persistent `CODEX_HOME`, and ephemeral `/tmp`, `/var/tmp`, `/run`, and home.
-`CODEX_HOME` defaults to the caller's shared `~/.codex`; a separate directory
-is explicit opt-in, not automatic per-project isolation. Before image
+`CODEX_HOME` defaults to the caller's shared `~/.codex` on native Linux and to
+the host-backed `codex-container/config` directory on desktop Podman Machines.
+Isolated state is explicit opt-in. Before image
 operations, missing state is created privately with a scoped umask, and its
 resolved directory must be caller-owned, accessible, and deny group/other
 permissions. Reject invalid state without automatic chmod/chown; suggest an
@@ -159,12 +167,16 @@ including the automatic build of a missing image, requires the exact
 Python 3, a same-host Unix rootless
 Netavark service with Podman >= 4.9, Landlock ABI >= 3, a protected
 installation with the guard in `network/bin`, and a current qualification
-report; they run the image by its immutable ID and never fall back to
-unrestricted networking. Provider sessions add protected `-c` overrides for
+report. Managed launches run the gate when the current identity needs new
+evidence. Direct manual launches use `--container-qualify` to create the
+required report. Restricted sessions run the image by its immutable ID and
+never fall back to unrestricted networking. Provider sessions add protected `-c` overrides for
 optional traffic before the user's arguments and forward `OPENAI_API_KEY` only
 for the `openai-api` and `openai-api-docs` profiles of the default policy. `CODEX_CONTAINER_STATE_DIR` selects an
 isolated `/codex-home` and conflicts with a nonempty `CODEX_HOME`; host CA
 trust is opt-in and mounts one bundle read-only at `/codex-home/ca/bundle.pem`.
+On SELinux the qualification identity probe reads the bundle from a private,
+labeled, read-only copy that is removed after probing.
 
 ## Coding Style & Naming Conventions
 

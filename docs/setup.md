@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `sandbox-container` at tag `sandbox-ref-55`
+It is copied unchanged from `sandbox-container` at tag `sandbox-ref-57`
 (`setup/`); Codex values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
@@ -30,8 +30,10 @@ default.
 | CA bundle file, if trust is enabled | `/etc/ssl/certs/ca-certificates.crt` |
 
 Invalid budget answers are explained and asked again (`0`, `-1`, `max` and
-unitless memory are rejected, so a budget cannot be disabled). On Windows and
-macOS, the CA file must be readable inside the Linux Podman Machine.
+unitless memory are rejected, so a budget cannot be disabled). On macOS and
+Windows, the host launcher asks about CA import before starting the Podman
+Machine. When enabled, guest setup uses the imported system bundle and skips
+the CA prompts above.
 
 Basic setup selects Codex's `provider` mode with account authentication
 (`openai-account`, or a compatible saved provider method on rerun) and enables
@@ -112,12 +114,13 @@ They are saved in schema 3 preferences and
 supplied by the managed launcher as `CODEX_CONTAINER_MEMORY_LIMIT`,
 `CODEX_CONTAINER_CPU_LIMIT`, `CODEX_CONTAINER_PIDS_LIMIT` and
 `CODEX_CONTAINER_RUN_TIMEOUT` unless those are exported. Smoke and
-qualification use the saved values. To change a budget or lifetime, rerun
-setup (`--container-advanced-setup` for lifetime or custom settings); an
-exported different value makes restricted launches stop until
-`--container-qualify` is run with the same environment. Preferences saved by an
-earlier release are upgraded: schema 1 gets the default budgets proposed, and
-schema 1 and 2 lose the removed host Podman delegation settings. Saved
+qualification use the saved values. To change a saved budget or lifetime, rerun
+setup (`--container-advanced-setup` for lifetime or custom settings). A managed
+restricted launch qualifies an exported override before starting the session.
+For a direct manual launch, run `--container-qualify` with the same override.
+Preferences saved by an earlier release are upgraded. Schema 1 gets the
+default budgets, and schemas 1 and 2 lose the removed host Podman delegation
+settings. Saved
 preferences that still enable delegation stop every managed launch with
 guidance to rerun setup, which states that delegation was removed and that
 image toolchains replace it, and saves the preferences without it.
@@ -227,10 +230,15 @@ Only a complete passing result is published atomically under the release's
 private `qualification/` directory. A failed or interrupted candidate keeps the
 previous release selected. Authentication remains a separate status.
 
-Existing managed installations must rerun setup. Manually prepared installations
-can invoke `--container-qualify` alone with their existing explicit environment
-configuration; this command never starts an ordinary Codex session or grants
-maintenance. Help and unrestricted launches do not require a report.
+Existing managed installations must rerun setup to adopt the new launcher.
+On a cold machine boot or when the effective launch inputs change, managed
+restricted launches run the gate before Codex starts or consumes input. An
+eligible report is reused for matching inputs. Manually prepared installations
+can invoke `--container-qualify` alone with their explicit environment.
+
+When host CA trust is enabled on SELinux, the confined identity probe receives
+a private, labeled, read-only copy of the selected bundle. The report binds the
+bytes read inside the probe. The temporary copy is removed after probing.
 
 The toolchain library (`adopt-sandbox-ref-14`) changes the wrapper and adds
 `setup/toolchains.py` to the installed and qualified code, so rerun
@@ -263,8 +271,9 @@ the previous receiver still has the five-minute inactivity defect.
 Reports bind kernel/boot, ABI, engine/backend/security artifacts, protected code,
 immutable images, selected policy/profile, CA trust and hardening. Relevant changes
 require requalification. Unobservable active LSM policy state forces a new gate
-each ordinary launch rather than unsafe reuse. Missing/stale/unsafe reports and
-unavailable required controls block launch; permissions are not repaired.
+each ordinary launch rather than unsafe reuse. A failed gate or unavailable
+required control blocks launch. Direct manual launches require an eligible
+report, and unsafe report permissions cause refusal.
 Setup distinguishes `locally-qualified` from an exact `release-measured` record.
 Local success is not a claim about every native distribution, LSM or auth flow.
 
@@ -330,8 +339,9 @@ Manage profiles from the host with `--container-mirror list`,
 `--container-mirror add <name|profile.json>`, `--container-mirror remove <name>`
 and `--container-mirror verify [<name>]`. Verification uses the trusted HTTPS
 and address checks and reports the result for each upstream. The private library is shared across
-wrappers at `${XDG_DATA_HOME:-$HOME/.local/share}/sandbox-mirrors`. On Windows
-the managed launcher uses that directory inside Podman Machine. A catalog
+wrappers at `${XDG_DATA_HOME:-$HOME/.local/share}/sandbox-mirrors` on native
+Linux and standalone WSL, and at `~/.config/sandboxes/shared/mirrors/` on the
+macOS or Windows host with a managed Podman Machine. A catalog
 name refers to a profile under the protected release's `setup/mirror-catalog/`.
 
 An operator file uses JSON with `schema` set to `1`, a `name`, a `revision`,
@@ -346,9 +356,8 @@ On native Linux and standalone WSL, keep these files in native protected
 storage outside the workspace and state mounts, including the parent workspace
 when worktree scope is selected. Through the Windows entry, operator profile
 files may also live on a local Windows drive outside the workspace, widened
-worktree, state and Windows entry directories; the installed library itself
-always stays in protected native storage inside the Podman machine. A profile
-contains only routing information.
+worktree, state and Windows entry directories. The desktop library stays in
+the verified host sandbox root. A profile contains only routing information.
 
 In a mirror-enabled session (`mirror` or `provider` mode), installed profiles
 marked as defaults are selected in name order. A project can select other
@@ -593,25 +602,21 @@ interactive window:
 .\codex-container.ps1 --container-advanced-setup
 ```
 
-The entry first checks these things, and stops with status 1 when one fails:
+The entry checks `podman.exe`, `wsl.exe`, and LF endings on the required shell
+scripts. It refuses to proceed while another Podman Machine is running. It
+initializes the dedicated rootless WSL-backed `sandboxes` machine if needed and
+starts it with Podman, with stdin detached during machine operations. Use
+`CODEX_CONTAINER_WINDOWS_MACHINE` to select another machine. The entry resolves
+the WSL distribution and Linux user for that machine. The existing
+`CODEX_CONTAINER_WSL_DISTRO` and `CODEX_CONTAINER_WSL_USER` overrides still
+apply. The user's runtime directory `/run/user/<uid>` must be present and
+writable in the distribution. If it was started directly with `wsl.exe`,
+terminate that distribution with `wsl --terminate <distro>` and retry.
 
-- `codex-container.sh`, `launcher/core.sh`, `agent/launcher.sh` and
-  `launcher/windows/enter.sh` have LF line endings; the message names the
-  first file with CRLF and the command above;
-- the WSL distribution is registered: `podman-machine-default`, or
-  `CODEX_CONTAINER_WSL_DISTRO`;
-- the distribution is running: start the machine with Podman Desktop or
-  `podman machine start`. The entry never starts it with `wsl.exe`;
-- the user's runtime directory `/run/user/<uid>` exists and is writable in the
-  distribution. Podman creates it when it starts the machine. A distribution
-  that `wsl.exe` alone started lacks it, and no `podman` command works there
-  (status 125). Run `wsl --terminate podman-machine-default`, then start the
-  machine with Podman.
-
-It then runs `bash codex-container.sh --container-setup` (or
-`--container-advanced-setup`) inside that distribution as its user (`user`, or
-`CODEX_CONTAINER_WSL_USER`), starting in the checkout's drive mount, for
-example `/mnt/c/Work/codex-container`.
+Setup runs `bash codex-container.sh --container-setup` (or
+`--container-advanced-setup`) as that user from the checkout's drive mount, for
+example `/mnt/c/Work/codex-container`. Overlapping wrapper sessions share the
+machine. The last session releases its lease and stops the machine.
 
 Setup runs through the checkout's `launcher/windows/enter.sh`. The machine runs
 systemd, its user manager and the Podman service in PID and mount namespaces
@@ -630,11 +635,9 @@ provide; otherwise setup stops with status 1 and says so. Inside those
 namespaces setup and the machine's service share one rootless user namespace,
 and the service check and the user manager work as on Linux.
 
-No Windows variable is forwarded to setup, except `WRAPPER_WINDOWS_SETUP=1`.
-That marker makes setup leave out the Linux `PATH` guidance and the
-managed-command lines, and print that the Windows entry starts sessions; the
-entry then prints the exact command. The pending authentication steps are for
-PowerShell too:
+The Windows entry forwards its setup marker, the verified sandbox data root,
+and the captured host CA choice to the guest. The setup marker selects Windows
+command guidance. The pending authentication steps are for PowerShell too:
 
 - a postponed account login is `codex-container.ps1 login --device-auth`;
 - the API method asks to set `$env:OPENAI_API_KEY = '...'` in PowerShell
@@ -643,9 +646,9 @@ PowerShell too:
 Basic setup skips the optional login prompt and prints
 `codex-container.ps1 login --device-auth` when authentication is pending;
 advanced setup offers the optional device-code login directly inside the
-machine. Open its URL in a Windows browser and enter the code. Its credentials
-stay in the machine user's Codex state (`~/.codex` in shared state mode),
-separate from Codex on Windows.
+machine. Open its URL in a Windows browser and enter the code. By default the
+wrapper saves shared Codex credentials under
+`%USERPROFILE%\.config\sandboxes\codex-container\config`.
 
 `.\codex-container.ps1 --container-install` runs the same checks, copies
 the checkout's setup inputs and Windows scripts into
@@ -657,24 +660,19 @@ the checkout can be deleted.
 
 Setup then works as on Linux:
 
-- the checkout on drvfs is only the source; the installation, the command and
-  the state go to the distribution's native storage, at the default paths
-  above;
+- the release, command, guard and qualification reports live in the guest's
+  native storage. On Windows the host root is `%USERPROFILE%\.config\sandboxes`
+  and the launcher verifies its NTFS ACLs and checks for reparse points before
+  admitting state paths on `drvfs`. macOS verifies caller ownership and `0700`
+  mode for `~/.config/sandboxes/` over `virtiofs`;
 - setup finds the machine's own service at
   `/run/user/<uid>/podman/podman.sock`. Basic setup selects Codex's `provider`
   mode with account authentication; advanced setup offers every mode the
   profile allows (see [Choices and preparation](#choices-and-preparation));
-- host CA trust asks for a bundle path readable inside the Linux machine. On a
-  network that intercepts TLS, the machine's system bundle contains the
-  interception CA only after `podman machine set --import-native-ca` (Podman
-  6.0 or later), which fails while the machine runs: stop it first. Podman then
-  imports the CAs that Windows trusts at every machine start and runs
-  `update-ca-trust`. Run it before setup, then answer yes to host CA trust and
-  give the imported bundle path inside the machine if it differs from the
-  proposed path; otherwise pulls, builds and sessions fail certificate
-  verification.
-  [Trusting a Host CA on Windows](windows.md#trusting-a-host-ca-on-windows)
-  gives the commands;
+- the Windows launcher asks once about host CA integration before starting the
+  machine. On opt-in it enables `--import-native-ca` (Podman 6.0 or later)
+  and forwards its choice. The guest uses the imported system bundle. See
+  [Trusting a Host CA on Windows](windows.md#trusting-a-host-ca-on-windows);
 - the engine uses the `cgroupfs` manager: the memory and CPU budgets are not
   enforced, and the process budget uses the process rlimit, as the launch
   notices state;
@@ -685,7 +683,12 @@ After a successful setup the entry says to start sessions with
 installation at `~/.local/lib/codex-container` in the distribution. When
 setup installed it elsewhere, set `CODEX_CONTAINER_WSL_INSTALLATION` to that
 absolute path before running basic setup or launching. When the machine is
-recreated, the installation is gone, and a launch asks to rerun setup.
+recreated, rerun setup to install a new release. The verified host root retains
+`codex-container/config`, `codex-container/state`, the non-secret
+`codex-container/preferences.json`, mirror profiles and saved toolchain recipes
+across recreation on macOS and Windows. Setup uses the portable preferences to
+seed defaults and offers to restore missing saved toolchains after activation.
+You can also run `codex-container --container-toolchain restore` later.
 
 ## Readiness and authentication
 
@@ -767,7 +770,10 @@ The `container-setup` requirement coverage is:
 | Installed host prerequisites only | Missing command, unsupported context/platform and strict failed/malformed engine-response tests |
 | User-scoped Podman service preparation | Basic verified-endpoint checks; advanced accepted/declined/unavailable systemd and exact-endpoint tests; real existing-service reuse |
 | Reviewed setup mutations and maintenance | Basic automatic refresh/apply with failed-refresh rollback; declined advanced plan has no filesystem/image mutation; scoped maintenance/environment tests |
-| Protected complete installation | Native manifest copy from Windows checkout; path/ancestor/overlap/state/privacy checks |
+| Protected complete installation | Native manifest copy from Windows checkout, path/ancestor/privacy checks, and refusal of host control or sibling paths as state mounts |
+| Portable host wrapper preferences for machine recovery | Desktop CA handoff and recovery PTY test, including unchanged active release and preferences after failed smoke |
+| Post-setup saved toolchain restore prompt | Reference fixture checks for accept, decline, failure and no missing toolchains |
+| Saved budgets govern managed launches and verification | Managed bootstrap uses and qualifies the effective environment overrides |
 | Installation inputs with carriage returns are refused | CRLF manifest input refused before a release exists, with the LF re-checkout command |
 | Mode-specific image and guard preparation | Inspection/recipe pin/build failure/guard preflight tests; real compilation and provider/offline/unrestricted smoke |
 | Persistent non-secret managed launch preferences | Schema/privacy/secret rejection, empty overrides, argv/stdin/cwd/TTY/status/signal and future-mount tests |

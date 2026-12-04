@@ -186,16 +186,7 @@ The launcher SHALL start the engine before the application runs and verify that 
 - **THEN** the engine container and its storage are removed before the wrapper returns the application's status
 
 ### Requirement: Engine containment is qualified
-Restricted local qualification SHALL include engine containment checks:
-- no route outside the session;
-- private procfs and UTS for nested containers;
-- a read-only image store;
-- no secrets;
-- workspace-only mounts;
-- unwritable limit files of the engine's cgroup root;
-- on an eligible engine, nested cgroups below the engine's.
-
-A restricted session SHALL NOT start an engine on an installation whose current qualification lacks them.
+Restricted local qualification SHALL include engine containment checks (no route outside the session, private procfs and UTS for nested containers, read-only image store, no secrets, workspace-only mounts, unwritable engine cgroup root limit files, and nested cgroups below the engine's on eligible engines). A restricted session SHALL NOT start an engine on an installation whose current qualification lacks them.
 
 #### Scenario: Qualified installation
 - **WHEN** qualification runs on an installation with the engine image
@@ -203,7 +194,8 @@ A restricted session SHALL NOT start an engine on an installation whose current 
 
 #### Scenario: Qualification without engine checks
 - **WHEN** a restricted session would start an engine and the installation's qualification predates the engine checks or failed them
-- **THEN** the launch stops before the application with requalification guidance
+- **THEN** the managed bootstrap requires a successful fixed gate including engine containment before starting Codex, if the installed engine prerequisites are eligible
+- **AND** missing or ineligible prerequisites, a failed gate, or a direct manual launch lacking matching evidence stops before Codex startup
 
 #### Scenario: Ineligible engine host
 - **WHEN** qualification runs where the engine is ineligible

@@ -455,7 +455,7 @@ Restricted preparation SHALL require Linux x86_64 or a native Linux aarch64 Podm
 - **AND** host-side platform claims or emulated x86_64 binaries cannot satisfy the native architecture check
 
 ### Requirement: Credential-free local enforcement qualification
-`--container-qualify` SHALL run a bounded credential-free gate through the production launch and guard path and SHALL write a protected report. The qualified code identity SHALL include the shared launcher core and the agent launcher part. Required denial checks SHALL have positive controls or show enforcing syscall rejection. Missing fixtures, unrelated connectivity failure, skipped checks and unavailable transport evidence SHALL fail qualification.
+`--container-qualify` and an eligible protected managed restricted launch needing fresh evidence SHALL run a bounded credential-free gate through the production launch and guard path and write a protected report. The qualified code identity SHALL include `launcher/core.sh` and `agent/launcher.sh`. Required denial checks SHALL have positive controls or show enforcing syscall rejection; missing fixtures, skipped checks, unrelated connectivity failure, or unavailable transport evidence SHALL fail qualification.
 
 #### Scenario: Mandatory IP and IPC controls
 - **WHEN** offline, mirror or provider mode is qualified
@@ -473,7 +473,8 @@ Restricted preparation SHALL require Linux x86_64 or a native Linux aarch64 Podm
 
 #### Scenario: Documented requalification triggers
 - **WHEN** the host reboots, or the active SELinux/AppArmor policy cannot be identified
-- **THEN** a reboot requires `--container-qualify` again, and an unidentifiable policy forces full qualification on every launch
+- **THEN** a protected managed launch qualifies on the new boot before application execution, and a direct manual launch requires `--container-qualify` for that boot
+- **AND** an unidentifiable policy prevents evidence reuse and forces full qualification before restricted application execution
 - **AND** the shipped release acceptance inventory is empty and the gate cannot add entries, so no installation reports release-measured
 
 #### Scenario: Host kernel without IPv6
@@ -488,7 +489,7 @@ Restricted preparation SHALL require Linux x86_64 or a native Linux aarch64 Podm
 
 #### Scenario: IPv6 state is bound to the report
 - **WHEN** a report was issued for one IPv6 state and the host later runs with the other state
-- **THEN** the report is stale and restricted startup requires requalification
+- **THEN** the report is stale and restricted startup requires new qualification evidence
 
 #### Scenario: Mirror boundary qualification
 - **WHEN** mirror or provider mode is qualified
@@ -517,23 +518,28 @@ Each session proxy SHALL drop all capabilities, set no-new-privileges and have l
 - **THEN** affected outbound operations fail closed and cleanup preserves the primary exit status
 
 ### Requirement: Single protected agent profile
-All Codex-specific values used by the shared network, launcher and setup components SHALL come from one data-only `agent/profile.json` and its provider policy file. The agent launcher part SHALL mirror them for the launcher and SHALL be checked against them. They include wrapper and variable names, images, labels, installation and state names, native home, command, application path (`native.exec`), executable temporary storage (`native.exec_tmp`), configuration variables, authentication methods and policy profiles. The profile SHALL NOT select who builds the runtime image. It SHALL be schema-validated, trusted-path checked and outside agent-writable mounts.
+All Codex-specific values used by shared network, launcher and setup components SHALL come from one data-only `agent/profile.json` and its provider policy file, mirrored and checked in `agent/launcher.sh`. They cover wrapper, variable, image, label, state, native home/command/exec/config, auth and policy fields without selecting who builds the runtime image. Both files SHALL be schema-validated, trusted-path checked, bound into qualification identity, and outside writable mounts.
 
 #### Scenario: Invalid or unprotected profile
 - **WHEN** the profile is missing, malformed, has duplicate or unknown keys, fails validation, or is reachable through a writable mount or escaped symlink
-- **THEN** qualification and restricted startup fail before the agent runs, name the profile and use no built-in defaults
+- **THEN** qualification and restricted startup fail before Codex runs, name the profile and use no built-in defaults
 
 #### Scenario: Profile not taken from the workspace
 - **WHEN** the workspace contains a file with the profile's name or layout
 - **THEN** the wrapper uses only the profile in its protected checkout
 
 #### Scenario: Profile changed after qualification
-- **WHEN** the installed profile or policy differs from the one recorded in the current report
-- **THEN** ordinary restricted launches are refused with requalification guidance
+- **WHEN** the installed profile or provider policy differs from the one recorded in the current qualification report
+- **THEN** a protected managed launch must obtain new evidence through the fixed gate for the effective profile and policy before starting Codex
+- **AND** a direct launch outside managed bootstrap is refused with setup or requalification guidance until a current report exists
 
 #### Scenario: Obsolete or mistyped launcher fields
 - **WHEN** the profile declares `install.runtime_build`, a relative `native.exec` or a non-boolean `native.exec_tmp`
 - **THEN** profile validation fails naming the field
+
+#### Scenario: Writable launcher core
+- **WHEN** `launcher/core.sh` or `agent/launcher.sh` in the installation is writable by others or reachable through a writable mount
+- **THEN** restricted preflight fails naming the file
 
 ### Requirement: Agent-neutral shared sandbox components
 The shared `launcher/`, `network/` and `setup/` components and shared tests, including the compiled guard, `tests/test_launcher.py` and `tests/fake_podman.py`, SHALL contain no agent identifiers. They SHALL stay byte-identical to the reference copies in `sandbox-container`, checked by the unchanged `tests/test_alignment.py` and the per-agent SHA-256 manifest. In-container paths, the guard name and the multiplex protocol marker SHALL be agent-neutral. Host-visible images, labels, variables and installation paths SHALL come from the profile.
