@@ -2127,3 +2127,56 @@ Not rerun here (fixture-only shared suites covered by the SHA-256 pin in `tests/
 - on Apple Silicon with rootless `libkrun` Podman Machine (`codex-container.sh` already carries the Darwin dispatch from `sandbox-ref-54`): verify `--container-setup`, `--container-advanced-setup`, and session launch using the `docs/macos.md` checklist: pending.
 - on a Windows host, from `sandbox-container`: `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>`, on Windows PowerShell 5.1: pending.
 - after the five wrapper adoptions: copy Codex's parity row into `sandbox-container` and the other wrappers: pending.
+
+## Adoption of sandbox-ref-57 (2026-12-04)
+
+Adopted `sandbox-container` `sandbox-ref-57` (`f09d90b3e4d3a397a811429db69a77bbf476b805`)
+from `sandbox-ref-55`. Propagation updated 24 shared files, added
+`launcher/macos/machine.py` and `launcher/windows/machine.ps1`, and updated
+the reference manifest. The two thin entries already matched the tag. The
+adoption includes the dedicated desktop machine, host state and preferences,
+managed bootstrap qualification, and private CA staging on SELinux.
+
+The propagation checklist used `tools/test-areas.json` with SHA-256
+`f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`.
+Shared fixture-only suite evidence and its limits are in the
+[`sandbox-ref-57` release validation](../../sandbox-container/docs/validation.md#release-sandbox-ref-57-2026-12-04).
+The working session used Linux aarch64 `7.2.11-300.fc45.aarch64`, Python 3.11.2,
+Podman 4.3.1 client, and a rootless Podman 6.2.0 service with Netavark and
+`cgroupfs`. Independent host suites ran in parallel with separate private,
+absolute workspace test directories. The two lint wrappers, five runtime
+modes, and Rocky Linux compile shared the engine sequentially.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest -v tests.test_reference_copy tests.test_alignment tests.test_agent_profile tests.test_network_runtime.NetworkRuntimeInstallation` | 48 passed, including the sibling tag comparison and protected installation inventory. |
+| `python3 -B -m unittest -v tests.test_setup_wrapper` | 12 passed. The new PTY test recovered `openai-api` and isolated state preferences, accepted the host CA handoff once, and preserved the active release and `preferences.json` after a synthetic candidate smoke failure. |
+| Codex qualification identities with simulated engine replies | Six identity cases and four failure-cleanup cases passed for `openai-account` and `openai-api`. The real fingerprint code selected the expected policies, read the CA through a single read-only mount, bound its hash, and removed the private stage after success, label failure or probe failure. The harness also exercised CA trust disabled and SELinux disabled. |
+| `python3 -m py_compile tests/test_setup_wrapper.py tests/test_setup_runtime.py` | Passed on session Python 3.11.2 and Rocky Linux 9.8 Python 3.9.25. |
+| `python3 -B -m unittest -v tests.test_wrapper` (supplemental host run) | The fixture advertises `amd64` by default, which conflicts with the session's `aarch64`. With an in-memory architecture correction, the nine remaining mirror/provider subcases hit `EPERM` at `socket(AF_UNIX)`. Direct socket creation fails the same way. |
+| `bash -n` | Passed for all 12 shell scripts, including `codex-container.sh`, `agent/launcher.sh`, `launcher/core.sh`, and `tests/run-runtime.sh`. |
+| `git diff --check`, `openspec validate adopt-sandbox-ref-57 --strict`, `tools/render_docs.py --check` | Passed. |
+| `python3 -I ../sandbox-container/tools/propagate.py --checklist . sandbox-ref-55 sandbox-ref-57` | Passed. The manifest on the adoption branch pins the new tag. |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable, exit 125 before test discovery. |
+| `bash tests/run-runtime.sh --qualification` | Unavailable, exit 125 before test discovery. |
+| `bash tests/run-runtime.sh --wrapper` | Unavailable, exit 125 before test discovery. |
+| `bash tests/run-runtime.sh` | Unavailable, exit 125 before test discovery. |
+| `bash tests/run-runtime.sh --network` | Unavailable, exit 125 before test discovery. |
+| `bash ../sandbox-container/tools/shellcheck.sh .` | Unavailable, exit 125 on both attempts. Podman could not resolve `registry-1.docker.io` to fetch the pinned ShellCheck image. |
+| `bash ../sandbox-container/tools/powershell.sh .` | Unavailable, exit 1 on both attempts. PowerShell Gallery returned HTTP 502 for PSScriptAnalyzer 1.24.0, before the analyzer and shim tests ran. |
+
+The runner prerequisites `localhost/codex-cli:latest` and
+`localhost/codex-guard-toolchain:development` were absent. All five modes
+stopped at the runtime image, with the localhost registry refusing `[::1]:443`.
+The new runtime test covers refusal before Codex starts, automatic qualification
+on switching to `openai-api`, piped input, and report reuse on eligible engines.
+The host simulation verified the identity and CA handling for both profiles.
+
+### Follow-up after closure
+
+- On native Linux or WSL, run `bash tools/adoption-run.sh ../codex-container sandbox-ref-55 sandbox-ref-57` from `sandbox-container` with the prepared images.
+- On Apple Silicon with rootless `libkrun`, verify basic and advanced setup with host CA import, cold launch and automatic qualification, overlapping sessions, host-backed configuration, and last-session shutdown.
+- On Windows PowerShell 5.1 and 7, verify install, cold launch, host-backed configuration, and last-session shutdown. Run `tools/windows-validate.ps1` on PowerShell 5.1.
+- On both desktop platforms, verify machine recreation with `preferences.json` and optional toolchain restore.
+- Verify ChatGPT device-code sign-in and a separate real-key `openai-api` session as operator checks.
+- After the five wrapper adoptions, update the cross-repository parity rows.

@@ -49,6 +49,21 @@ elif request['op'] == 'basic-refresh-failure':
     setup.verify_socket = lambda *args: None
     setup.verify_engine = lambda *args: None
     setup.main(advanced=False)
+elif request['op'] == 'basic':
+    def prepare(value, previous, release, env, images, refresh, *args, **kwargs):
+        assert refresh
+        value['proxy_image'] = 'a' * 64
+    # Keep the real questionnaire and activation, with synthetic engine preparation.
+    setup.verify_socket = lambda *args: None
+    setup.verify_engine = lambda *args: None
+    setup.prepare_artifacts = prepare
+    setup.system_ca_bundle = lambda: request['ca_bundle']
+    setup.reverify_toolchains = lambda *args: None
+    def smoke(*args):
+        if request.get('fail_smoke'):
+            raise setup.SetupError('synthetic candidate smoke failure')
+    setup.smoke = smoke
+    setup.main(advanced=False)
 else:
     value = request['value']
     install = Path(value['installation'])
@@ -215,6 +230,57 @@ class SetupWrapperTests(unittest.TestCase):
             self.assertEqual(json.loads((root / 'network-acknowledgements.json').read_text()), ['provider'])
             self.assertEqual((root / 'current').resolve(), release)
             self.assertEqual(list(release.parent.iterdir()), [release])
+
+    def test_podman_setup_recovers_api_preferences_and_uses_host_ca_choice(self):
+        installation = self.home / '.local/lib' / PROFILE.name
+        project = self.workspace / 'worktree'
+        project.mkdir()
+        host_root = self.base / 'sandboxes'
+        wrapper_data = host_root / PROFILE.name
+        host_root.mkdir(mode=0o700)
+        wrapper_data.mkdir(mode=0o700)
+        preferences = wrapper_data / 'preferences.json'
+        preferences.write_text(json.dumps({
+            'schema_version': 1, 'wrapper': PROFILE.name, 'network': 'provider', 'auth': 'api',
+            'state_mode': 'isolated', 'yolo': False, 'worktree': True, 'trust_ca': False,
+            'memory_limit': '8g', 'cpu_limit': '3', 'pids_limit': '1024', 'run_timeout': '30',
+        }))
+        preferences.chmod(0o600)
+        bundle = self.base / 'guest-ca.crt'
+        bundle.write_text('synthetic guest CA bundle')
+        env = self.env | {'WRAPPER_HOST_SANDBOX_DIR': str(host_root), 'WRAPPER_HOST_CA_TRUST': '1'}
+        questions = [('Agent memory limit', ''), ('Agent CPU limit', ''), ('Agent process limit', '')]
+        acknowledgement = 'Acknowledge that allowed provider hosts'
+        prefix = [sys.executable, '-I', '-c', HARNESS, str(ROOT)]
+        request = {'op': 'basic', 'ca_bundle': str(bundle)}
+
+        code, output = pty_run(prefix + [json.dumps(request)], env, project,
+                               [(acknowledgement, 'yes'), *questions])
+        self.assertEqual(code, 0, output)
+        self.assertIn('Loaded portable wrapper preferences', output)
+        self.assertIn('protected profile: openai-api', output)
+        self.assertIn('Host CA trust (from Podman Machine setup): enabled.', output)
+        self.assertNotIn('Trust a host CA bundle?', output)
+        self.assertNotIn('CA bundle file', output)
+        current = (installation / 'current').resolve(strict=True)
+        value = json.loads((current / 'setup.json').read_text())
+        self.assertEqual((value['auth'], value['state_dir'], value['worktree'], value['run_timeout']),
+                         ('api', str(wrapper_data / 'state'), True, '30'))
+        self.assertEqual((value['memory_limit'], value['cpu_limit'], value['pids_limit']), ('4g', '2', '512'))
+        self.assertEqual((value['trust_ca'], value['ca_bundle']), (True, str(bundle)))
+        saved = preferences.read_bytes()
+        self.assertEqual(json.loads(saved)['auth'], 'api')
+        self.assertNotIn('ca_bundle', json.loads(saved))
+        releases = set((installation / 'releases').iterdir())
+
+        code, output = pty_run(prefix + [json.dumps(request | {'fail_smoke': True})],
+                               env, project, questions)
+        self.assertEqual(code, 1, output)
+        self.assertIn('synthetic candidate smoke failure', output)
+        self.assertNotIn(acknowledgement, output)
+        self.assertEqual((installation / 'current').resolve(), current)
+        self.assertEqual(set((installation / 'releases').iterdir()), releases)
+        self.assertEqual(preferences.read_bytes(), saved)
 
     def test_basic_requires_a_verified_service_without_asking_or_mutating(self):
         result, output = pty_run(['bash', str(WRAPPER), '--container-setup'],

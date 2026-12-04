@@ -26,10 +26,10 @@ project's OpenSpec skills from Codex as `$openspec-*`.
   unrestricted mode. No key is copied into the image or the policy.
 - `developers.openai.com` serves the OpenAI documentation MCP server
   (`codex mcp add openaiDeveloperDocs --url https://developers.openai.com/mcp`).
-  `openai-account` includes it. For the API key, setup proposes `openai-api`;
-  `openai-api-docs` is an opt-in extension that you export and qualify once:
-  `export CODEX_CONTAINER_NETWORK_PROFILE=openai-api-docs`, then
-  `codex-container --container-qualify`.
+  `openai-account` includes it. For the API key, setup proposes `openai-api`.
+  To opt into the extension, set `CODEX_CONTAINER_NETWORK_PROFILE=openai-api-docs`.
+  Managed launches qualify the selected profile as needed. For a manually
+  prepared installation, run `--container-qualify` with the same profile first.
 - With `openai-api-docs`, both `api.openai.com` and `developers.openai.com`
   can receive workspace data sent with a foreign API key, as the residual
   exfiltration limit above describes.
@@ -39,8 +39,8 @@ project's OpenSpec skills from Codex as `$openspec-*`.
   the ChatGPT security settings or workspace permissions, or an API key. On
   Windows, basic setup prints pending `codex-container.ps1 login --device-auth`
   instructions while `--container-advanced-setup` offers optional device-code
-  sign-in inside the Podman machine; those credentials stay in the machine's
-  Codex state, separate from Codex on Windows.
+  sign-in inside the Podman Machine. It saves credentials in the selected
+  wrapper state.
 - Provider sessions place `-c` overrides before your arguments that turn off
   the update check, analytics, feedback, OpenTelemetry exporters, apps and
   plugins. A `-c` you pass after them wins. A remote MCP server in
@@ -74,6 +74,13 @@ environment: `CODEX_CONTAINER_NETWORK` still sets the network boundary, which
 YOLO and Codex's settings cannot widen.
 
 ### Codex state
+
+On macOS and Windows the default shared Codex configuration and credentials
+live under `~/.config/sandboxes/codex-container/config/` on the host. On Windows
+`~` is `%USERPROFILE%`. The default isolated home is in `codex-container/state/`
+under the same sandbox root. Setup can recover those paths and its non-secret
+preferences after machine recreation. When moving from native Codex or a
+legacy guest `~/.codex` to this host-backed state, sign in again.
 
 The isolated home of `CODEX_CONTAINER_STATE_DIR` holds its own `.codex`, with
 its own configuration, sessions and sign-in: the shared `~/.codex` is neither

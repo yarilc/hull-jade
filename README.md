@@ -5,7 +5,7 @@
 
 ## Quick Start
 
-Clone this repository **outside** your project directories, then follow your platform below.
+Clone this repository **outside** your project directories, then follow your platform below. Managed restricted launches qualify automatically when needed, so the first launch after a reboot can take longer.
 
 ### Linux / WSL
 
@@ -26,22 +26,10 @@ codex-container
 
 ### macOS (Apple Silicon)
 
-Install Podman via **Homebrew** rather than the desktop/app installer, configure default machine volumes before `podman machine init`, and ensure `~/.local/bin` is on your `PATH` (see [docs/macos.md](docs/macos.md)):
+Install Podman via **Homebrew** rather than the desktop/app installer and ensure `~/.local/bin` is on your `PATH`. Stop `podman-machine-default` if it is running; `--container-setup` automatically initializes and manages a dedicated rootless `sandboxes` Podman Machine (4 CPUs, 8 GiB memory, 100 GiB disk, `/Users` and `/Volumes` mounted) and persists wrapper state, shared directories, mirror profiles, preferences, and toolchain recipes on the Mac under `~/.config/sandboxes/` (see [docs/macos.md](docs/macos.md)):
 
 ```bash
 brew update && brew install podman
-
-mkdir -p ~/.config/containers
-cat << 'EOF' > ~/.config/containers/containers.conf
-[machine]
-volumes = [
-  "/Users:/Users",
-  "/Volumes:/Volumes"
-]
-EOF
-
-podman machine init
-podman machine start
 
 # Add ~/.local/bin to ~/.zshrc (open a new terminal or export it now)
 export PATH="$HOME/.local/bin:$PATH"
@@ -50,14 +38,14 @@ export PATH="$HOME/.local/bin:$PATH"
 cd /path/to/codex-container
 ./codex-container.sh --container-setup
 
-# Start a session from any shared project directory
+# Start a session from any shared project directory (starts/stops the machine automatically)
 cd /path/to/my-project
 codex-container
 ```
 
 ### Windows (PowerShell 5.1 / 7)
 
-Prerequisites: a running rootless Podman Machine with the WSL provider (`podman machine start`) and PowerShell script execution enabled (`RemoteSigned`; see [docs/windows.md](docs/windows.md)).
+Prerequisites: `podman.exe` (Podman 6.0+ recommended for host CA import), WSL, and PowerShell script execution enabled (`RemoteSigned`). Stop `podman-machine-default` if it is running; `--container-install` initializes and manages the shared dedicated `sandboxes` Podman Machine automatically and persists wrapper state, shared directories, mirror profiles, preferences, and toolchain recipes on Windows under `%USERPROFILE%\.config\sandboxes\` with user-only NTFS permissions (see [docs/windows.md](docs/windows.md)):
 
 ```powershell
 # Install the managed command into %LOCALAPPDATA%\Programs\codex-container and run setup
@@ -130,10 +118,10 @@ project's OpenSpec skills from Codex as `$openspec-*`.
   unrestricted mode. No key is copied into the image or the policy.
 - `developers.openai.com` serves the OpenAI documentation MCP server
   (`codex mcp add openaiDeveloperDocs --url https://developers.openai.com/mcp`).
-  `openai-account` includes it. For the API key, setup proposes `openai-api`;
-  `openai-api-docs` is an opt-in extension that you export and qualify once:
-  `export CODEX_CONTAINER_NETWORK_PROFILE=openai-api-docs`, then
-  `codex-container --container-qualify`.
+  `openai-account` includes it. For the API key, setup proposes `openai-api`.
+  To opt into the extension, set `CODEX_CONTAINER_NETWORK_PROFILE=openai-api-docs`.
+  Managed launches qualify the selected profile as needed. For a manually
+  prepared installation, run `--container-qualify` with the same profile first.
 - With `openai-api-docs`, both `api.openai.com` and `developers.openai.com`
   can receive workspace data sent with a foreign API key, as the residual
   exfiltration limit above describes.
@@ -143,8 +131,8 @@ project's OpenSpec skills from Codex as `$openspec-*`.
   the ChatGPT security settings or workspace permissions, or an API key. On
   Windows, basic setup prints pending `codex-container.ps1 login --device-auth`
   instructions while `--container-advanced-setup` offers optional device-code
-  sign-in inside the Podman machine; those credentials stay in the machine's
-  Codex state, separate from Codex on Windows.
+  sign-in inside the Podman Machine. It saves credentials in the selected
+  wrapper state.
 - Provider sessions place `-c` overrides before your arguments that turn off
   the update check, analytics, feedback, OpenTelemetry exporters, apps and
   plugins. A `-c` you pass after them wins. A remote MCP server in
@@ -178,6 +166,13 @@ environment: `CODEX_CONTAINER_NETWORK` still sets the network boundary, which
 YOLO and Codex's settings cannot widen.
 
 ### Codex state
+
+On macOS and Windows the default shared Codex configuration and credentials
+live under `~/.config/sandboxes/codex-container/config/` on the host. On Windows
+`~` is `%USERPROFILE%`. The default isolated home is in `codex-container/state/`
+under the same sandbox root. Setup can recover those paths and its non-secret
+preferences after machine recreation. When moving from native Codex or a
+legacy guest `~/.codex` to this host-backed state, sign in again.
 
 The isolated home of `CODEX_CONTAINER_STATE_DIR` holds its own `.codex`, with
 its own configuration, sessions and sign-in: the shared `~/.codex` is neither
@@ -226,12 +221,12 @@ itself inside a session, because the image root is read-only.
 | Guide | What it covers |
 | --- | --- |
 | [Linux & WSL](docs/linux.md) | Rootless Podman prerequisites, `podman.socket` (with/without systemd), direct launches, troubleshooting |
-| [macOS (Apple Silicon)](docs/macos.md) | Homebrew Podman, `containers.conf` / `--volume` mounts, managed Mac command, `known_hosts` reset, verification |
-| [Windows (PowerShell)](docs/windows.md) | Podman Machine WSL setup, `--container-install` / uninstall, Windows paths, Host CA, toolchains, limits |
+| [macOS (Apple Silicon)](docs/macos.md) | Homebrew Podman, dedicated `sandboxes` machine & auto start/stop, managed Mac command, verification |
+| [Windows (PowerShell)](docs/windows.md) | Dedicated `sandboxes` WSL machine & auto start/stop, `--container-install` / uninstall, Host CA, toolchains, limits |
 | [Toolchains & Container Tests](docs/toolchains.md) | Shared `/toolchains` library, the 9 standalone toolchain kits, custom recipes, session container engine & nested systemd |
 | [Dependency Mirrors & Host CA](docs/mirrors.md) | `--container-mirror` profiles, `.sandbox-mirrors.json`, LAN/public registries, corporate TLS proxy CA trust |
 | [Security, Mounts & Budgets](docs/security.md) | Workspace & Git worktree mounts, shared vs isolated state, capability drop, memory/CPU/process budgets, SELinux/AppArmor |
 
 **Contracts & maintainers:** [Setup reference](docs/setup.md) · [Network contract](docs/network-contract.md) · [Validation record](docs/validation.md)
 
-Shared components and user guides adopted from `sandbox-container` `sandbox-ref-55`.
+Shared components and user guides adopted from `sandbox-container` `sandbox-ref-57`.
