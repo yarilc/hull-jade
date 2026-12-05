@@ -1,24 +1,24 @@
 # Codex agent part for the shared launcher core (launcher/core.sh). It mirrors
 # agent/profile.json and agent/policies/default.json; tests/test_alignment.py
-# compares them. See docs/launcher-contract.md in sandbox-container.
+# compares them. See docs/launcher-contract.md in hull-core.
 # The core sources this file: it reads the AGENT_* data and hook outputs and
 # defines the core state the hooks read.
 # shellcheck shell=bash disable=SC2034,SC2154
-AGENT_NAME=codex-container
+AGENT_NAME=hull-jade
 AGENT_DISPLAY_NAME=Codex
-AGENT_WRAPPER=codex-container.sh
-AGENT_ENV_PREFIX=CODEX_CONTAINER
-AGENT_LABEL_NAMESPACE=io.codex-container
-AGENT_IMAGE=localhost/codex-cli
-AGENT_PROXY_IMAGE=localhost/codex-egress
-AGENT_HOME=/codex-home
+AGENT_WRAPPER=hull-jade.sh
+AGENT_ENV_PREFIX=HULL_JADE
+AGENT_LABEL_NAMESPACE=io.hull-jade
+AGENT_IMAGE=localhost/hull-jade
+AGENT_PROXY_IMAGE=localhost/hull-jade-egress
+AGENT_HOME=/hull-home
 AGENT_COMMAND=codex
 AGENT_EXEC=/usr/local/bin/codex
 AGENT_CONFIG_DIR_ENV=CODEX_HOME
 AGENT_CONFIG_HOME=.codex
 AGENT_SHARED_DIRS=()
 AGENT_PRIVATE_SHARED_DIRS=0
-AGENT_APPROVAL_BYPASS_ENV=CODEX_YOLO
+AGENT_APPROVAL_BYPASS_ENV=HULL_JADE_YOLO
 AGENT_EXEC_TMP=0
 AGENT_INSTALL_FILES=()
 AGENT_CREDENTIALS=(openai-account= openai-api=OPENAI_API_KEY openai-api-docs=OPENAI_API_KEY)
@@ -32,7 +32,7 @@ AGENT_UNSET_ENV=()
 AGENT_RESERVED_ENV=()
 
 agent_help() {
-    printf '  CODEX_YOLO              enable Codex --yolo: 1, true or yes (case-insensitive)\n'
+    printf '  HULL_JADE_YOLO              enable Codex --yolo: 1, true or yes (case-insensitive)\n'
     printf '                          (default: disabled; never applied in shell mode)\n'
     printf '  OPENAI_API_KEY          forwarded by name only to provider sessions using\n'
     printf '                          openai-api or openai-api-docs\n'
@@ -55,7 +55,7 @@ agent_command_args() {
         -c features.remote_plugin=false -c features.plugin_discovery_prefetch=false)
 }
 
-# CODEX_YOLO: Codex's own approval bypass; the core skips it in shell mode.
+# HULL_JADE_YOLO: Codex's own approval bypass; the core skips it in shell mode.
 agent_approval_bypass() {
     agent_bypass_args=(--yolo)
 }

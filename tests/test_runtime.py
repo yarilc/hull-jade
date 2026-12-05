@@ -25,11 +25,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'network'))
 import agent_budgets  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-WRAPPER = ROOT / 'codex-container.sh'
-IMAGE = os.environ.get('CODEX_CONTAINER_IMAGE', 'localhost/codex-cli:latest')
-ENGINE_IMAGE = os.environ.get('CODEX_CONTAINER_ENGINE_IMAGE', 'localhost/codex-cli-engine:latest')
+WRAPPER = ROOT / 'hull-jade.sh'
+IMAGE = os.environ.get('HULL_JADE_IMAGE', 'localhost/hull-jade:latest')
+ENGINE_IMAGE = os.environ.get('HULL_JADE_ENGINE_IMAGE', 'localhost/hull-jade-engine:latest')
 # A small local image the library copies into its store (pinned, already in the engine).
-SAMPLE = os.environ.get('SANDBOX_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
+SAMPLE = os.environ.get('HULL_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
                         'c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e')
 ENABLED = os.environ.get('CODEX_RUNTIME_TESTS') == '1'
 
@@ -136,7 +136,7 @@ class RuntimeTests(unittest.TestCase):
         # The launcher's unrestricted session directory (mktemp -d under TMPDIR)
         # holds bind sources such as the staged CA bundle: like the workspace, it
         # must exist at the same path for the engine service.
-        self.native = Path(tempfile.mkdtemp(prefix='codex-session-', dir=os.environ.get('SANDBOX_TEST_STATE_ROOT')))
+        self.native = Path(tempfile.mkdtemp(prefix='codex-session-', dir=os.environ.get('HULL_TEST_STATE_ROOT')))
         self.addCleanup(shutil.rmtree, self.native, True)
         self.state = self.base / 'private-state'
         self.state.mkdir(mode=0o700)
@@ -146,11 +146,11 @@ class RuntimeTests(unittest.TestCase):
                     if not k.startswith('CODEX_') and k != 'CONTAINER_CONNECTION'}
         self.host_home = self.base / 'synthetic-host-home'
         self.host_home.mkdir(mode=0o700)
-        self.env.update(HOME=str(self.host_home), TMPDIR=str(self.native), CODEX_HOME=str(self.state), CODEX_CONTAINER_IMAGE=IMAGE,
-                        CODEX_YOLO='0', CODEX_CONTAINER_NETWORK='unrestricted', CODEX_CONTAINER_MAINTENANCE='1')
+        self.env.update(HOME=str(self.host_home), TMPDIR=str(self.native), CODEX_HOME=str(self.state), HULL_JADE_IMAGE=IMAGE,
+                        HULL_JADE_YOLO='0', HULL_JADE_NETWORK='unrestricted', HULL_JADE_MAINTENANCE='1')
 
     def shell(self, script, *options, **env):
-        return terminal_shell(['bash', str(WRAPPER), '--container-shell', *options],
+        return terminal_shell(['bash', str(WRAPPER), '--hull-shell', *options],
                               script, self.env | env, self.project)
 
     def assert_success(self, result):
@@ -161,12 +161,12 @@ class RuntimeTests(unittest.TestCase):
                               timeout=kwargs.pop('timeout', 30), **kwargs)
 
     def pipe_shell(self, script, timeout=60):
-        return subprocess.run(['bash', str(WRAPPER), '--container-shell'],
+        return subprocess.run(['bash', str(WRAPPER), '--hull-shell'],
                               input=script, capture_output=True, text=True,
                               env=self.env, cwd=self.project, timeout=timeout)
 
     def start_shell(self, script):
-        process = subprocess.Popen(['bash', str(WRAPPER), '--container-shell'],
+        process = subprocess.Popen(['bash', str(WRAPPER), '--hull-shell'],
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, text=True, env=self.env,
                                    cwd=self.project, start_new_session=True)
@@ -213,7 +213,7 @@ class RuntimeTests(unittest.TestCase):
         source = self.base / 'commands.sh'
         source.write_text('test ! -t 0\nprintf "file payload\\n"\n')
         with source.open() as stream:
-            result = subprocess.run(['bash', str(WRAPPER), '--container-shell'],
+            result = subprocess.run(['bash', str(WRAPPER), '--hull-shell'],
                                     stdin=stream, capture_output=True, text=True,
                                     env=self.env, cwd=self.project, timeout=60)
         self.assert_success(result)
@@ -296,7 +296,7 @@ print('pty-and-masks-ok')
         script = '''python3 - <<'PYTHON'
 import errno, os, shutil, stat, subprocess
 for path, expected in [('/tmp', 512 << 20), ('/var/tmp', 512 << 20), ('/run', 32 << 20),
-                       ('/codex-home', 512 << 20)]:
+                       ('/hull-home', 512 << 20)]:
     info = os.statvfs(path)
     assert info.f_blocks * info.f_frsize == expected, (path, info)
     assert info.f_flag & os.ST_NOSUID
@@ -338,7 +338,7 @@ printf workspace > capacity-sentinel
 test ! -e /tmp/exhaust
 test ! -e /tmp/codex-test-executable
 test ! -e /var/tmp/codex-test-executable
-test ! -e /codex-home/codex-test-executable
+test ! -e /hull-home/codex-test-executable
 '''))
 
     def test_build_context_excludes_sensitive_and_unknown_inputs(self):
@@ -348,7 +348,7 @@ test ! -e /codex-home/codex-test-executable
         for relative in ('.git/config', '.codex/auth.json', '.env', 'nested/credentials',
                          'nested/cache/sentinel', '.test-state/sentinel', 'docs/sentinel',
                          'tests/sentinel', 'unknown-file', 'nested/Containerfile',
-                         'network/bin/sandbox-egress-guard', 'network/policy.py', 'network/sentinel',
+                         'network/bin/hull-egress-guard', 'network/policy.py', 'network/sentinel',
                          'agent/profile.json'):
             path = context / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -389,12 +389,12 @@ test ! -e /codex-home/codex-test-executable
         self.assertEqual((self.project / 'owned-file').stat().st_uid, os.getuid())
         self.assertEqual((self.project / 'owned-file').stat().st_gid, os.getgid())
         # Host Podman delegation was removed; the old opt-in stops the launch.
-        result = self.piped('true\n', CODEX_CONTAINER_PODMAN='1')
+        result = self.piped('true\n', HULL_JADE_PODMAN='1')
         self.assertEqual(result.returncode, 1)
-        self.assertIn('CODEX_CONTAINER_PODMAN=1: host Podman delegation was removed', result.stderr)
+        self.assertIn('HULL_JADE_PODMAN=1: host Podman delegation was removed', result.stderr)
 
     def test_state_and_all_ephemeral_locations(self):
-        paths = ['/tmp/codex-ephemeral', '/var/tmp/codex-ephemeral', '/codex-home/codex-ephemeral']
+        paths = ['/tmp/codex-ephemeral', '/var/tmp/codex-ephemeral', '/hull-home/codex-ephemeral']
         create = '\n'.join(f'printf temporary > {shlex.quote(p)}' for p in paths)
         absent = '\n'.join(f'test ! -e {shlex.quote(p)}' for p in paths)
         self.assert_success(self.shell('printf persistent > "$CODEX_HOME/sentinel"\n' + create))
@@ -413,7 +413,7 @@ test ! -e /codex-home/codex-test-executable
         self.project = self.base / 'repositories/linked'
         subprocess.run(['git', '-C', str(main), 'worktree', 'add', '-qb', 'linked', str(self.project)], check=True)
         self.assert_success(self.shell('git status --porcelain\ngit rev-parse --git-common-dir\nprintf worktree > worktree-file',
-                                       '--container-git-worktree'))
+                                       '--hull-git-worktree'))
         self.assertEqual((self.project / 'worktree-file').read_text(), 'worktree')
         self.assertEqual((self.project / 'worktree-file').stat().st_uid, os.getuid())
         self.assertNotEqual(self.shell('git status --porcelain').returncode, 0)
@@ -446,18 +446,18 @@ test ! -e /codex-home/codex-test-executable
                    '--env', 'CONTAINER_HOST=unix://' + visible,
                    '--env', 'CODEX_HOME=' + str(self.state),
                    '--env', 'HOME=' + str(self.host_home),
-                   '--env', 'CODEX_CONTAINER_IMAGE=' + IMAGE,
-                   '--env', 'CODEX_CONTAINER_NETWORK=unrestricted',
-                   '--entrypoint', '/bin/bash', IMAGE, str(WRAPPER), '--container-shell']
+                   '--env', 'HULL_JADE_IMAGE=' + IMAGE,
+                   '--env', 'HULL_JADE_NETWORK=unrestricted',
+                   '--entrypoint', '/bin/bash', IMAGE, str(WRAPPER), '--hull-shell']
         self.assert_success(terminal_shell(command,
             'test ! -S /run/podman/podman.sock\ntest -z "${CONTAINER_HOST:-}"\nprintf nested > nested-file',
             self.env, self.project))
         self.assertEqual((self.project / 'nested-file').read_text(), 'nested')
         self.assertEqual((self.project / 'nested-file').stat().st_uid, os.getuid())
 
-    # Session hardening baseline (B01-B05), ported from claude-container.
+    # Session hardening baseline (B01-B05), ported from hull-amber.
     def piped(self, script, timeout=90, **env):
-        return subprocess.run(['bash', str(WRAPPER), '--container-shell'], input=script,
+        return subprocess.run(['bash', str(WRAPPER), '--hull-shell'], input=script,
                               capture_output=True, text=True, env=self.env | env,
                               cwd=self.project, timeout=timeout)
 
@@ -501,8 +501,8 @@ CHECK
 git --version >/dev/null && openspec --version >/dev/null && codex --version >/dev/null
 """
         cases = ((dict(), (6 << 30, 4 * 10**9, 1024)),
-                 (dict(CODEX_CONTAINER_MEMORY_LIMIT='1536m', CODEX_CONTAINER_CPU_LIMIT='1.5',
-                       CODEX_CONTAINER_PIDS_LIMIT='256'), (1536 << 20, 1500000000, 256)))
+                 (dict(HULL_JADE_MEMORY_LIMIT='1536m', HULL_JADE_CPU_LIMIT='1.5',
+                       HULL_JADE_PIDS_LIMIT='256'), (1536 << 20, 1500000000, 256)))
         for env, expected in cases:
             with self.subTest(env=env):
                 arguments = 'set -- ' + ' '.join(map(shlex.quote, [*map(str, expected),
@@ -527,7 +527,7 @@ git --version >/dev/null && openspec --version >/dev/null && codex --version >/d
                             '    for _ in range(200):\n        children.append(subprocess.Popen(["sleep", "30"]))\n'
                             'except (BlockingIOError, OSError):\n    print("PIDS_BUDGET_ENFORCED")\n'
                             'finally:\n    [child.kill() for child in children]\nCHECK\n',
-                            CODEX_CONTAINER_PIDS_LIMIT='128')
+                            HULL_JADE_PIDS_LIMIT='128')
         self.assert_success(result)
         self.assertIn('PIDS_BUDGET_ENFORCED', result.stdout)
 
@@ -556,7 +556,7 @@ codex sandbox -- sh -c 'echo CODEX_SANDBOX_RAN; touch denied-file 2>/dev/null &&
                             '            children.append(subprocess.Popen(["sleep", "60"]))\n'
                             '    except (BlockingIOError, OSError):\n        pass\n    return len(children)\n'
                             'first, second = spawn(100), spawn(200)\n[child.kill() for child in children]\n'
-                            'print("PROCESSES", first, second)\nCHECK\n', CODEX_CONTAINER_PIDS_LIMIT='128')
+                            'print("PROCESSES", first, second)\nCHECK\n', HULL_JADE_PIDS_LIMIT='128')
         self.assert_success(result)
         counts = next(line.split()[1:] for line in result.stdout.splitlines() if line.startswith('PROCESSES'))
         first, second = map(int, counts)
@@ -566,13 +566,13 @@ codex sandbox -- sh -c 'echo CODEX_SANDBOX_RAN; touch denied-file 2>/dev/null &&
 
     def test_session_lifetime_limit_and_early_exit(self):
         started = time.monotonic()
-        result = self.piped('sleep 60\n', CODEX_CONTAINER_RUN_TIMEOUT='3')
+        result = self.piped('sleep 60\n', HULL_JADE_RUN_TIMEOUT='3')
         self.assertLess(time.monotonic() - started, 45)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f'session lifetime limit reached (3 s); exit status {result.returncode}', result.stderr)
         print(f'lifetime expiry status: {result.returncode}')
         self.assertEqual(self.session_names(), [])
-        result = self.piped('exit 7\n', CODEX_CONTAINER_RUN_TIMEOUT='30')
+        result = self.piped('exit 7\n', HULL_JADE_RUN_TIMEOUT='30')
         self.assertEqual(result.returncode, 7)
         self.assertNotIn('lifetime limit', result.stderr)
 
@@ -585,7 +585,7 @@ codex sandbox -- sh -c 'echo CODEX_SANDBOX_RAN; touch denied-file 2>/dev/null &&
     # Toolchain library
 
     def toolchain(self, *args, **env):
-        return subprocess.run(['bash', str(WRAPPER), '--container-toolchain', *args], cwd=self.project,
+        return subprocess.run(['bash', str(WRAPPER), '--hull-toolchain', *args], cwd=self.project,
                               env=self.env | env, text=True, capture_output=True, timeout=300)
 
     def archive_recipe(self, name, commands, **values):
@@ -612,7 +612,7 @@ codex sandbox -- sh -c 'echo CODEX_SANDBOX_RAN; touch denied-file 2>/dev/null &&
         return recipe_path
 
     def test_toolchain_library_sources_environment_and_read_only_mount(self):
-        library = self.host_home / '.local/share/sandbox-toolchains'
+        library = self.host_home / '.local/share/hull-toolchains'
         self.assert_success(self.toolchain('add', str(self.archive_recipe('hello', {'hello': 'hello'}))))
         # A default toolchain providing node and python3 never replaces the runtime's own.
         self.assert_success(self.toolchain('add', str(self.archive_recipe(
@@ -660,7 +660,7 @@ echo toolchains-ok
         self.assertFalse((library / 'imgtool').exists())
 
     def test_toolchain_library_can_be_omitted(self):
-        result = self.shell('test ! -e /toolchains\necho omitted\n', CODEX_CONTAINER_TOOLCHAINS='0')
+        result = self.shell('test ! -e /toolchains\necho omitted\n', HULL_JADE_TOOLCHAINS='0')
         self.assert_success(result)
         self.assertIn('omitted', result.stdout)
 
@@ -689,17 +689,17 @@ class SessionEngineTests(unittest.TestCase):
         self.project.mkdir()
         # Bind sources (the session's hosts file, the store) must exist at the same
         # path for the engine service: the disposable runner supplies a native volume.
-        self.native = Path(tempfile.mkdtemp(prefix='sandbox-engine-', dir=os.environ.get('SANDBOX_TEST_STATE_ROOT')))
+        self.native = Path(tempfile.mkdtemp(prefix='hull-engine-', dir=os.environ.get('HULL_TEST_STATE_ROOT')))
         self.addCleanup(shutil.rmtree, self.native, True)
         self.host_home = self.native / 'home'
         self.host_home.mkdir(mode=0o700)
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.host_home), 'TMPDIR': str(self.native),
-                    'CODEX_CONTAINER_NETWORK': 'unrestricted', 'CODEX_CONTAINER_MAINTENANCE': '1',
-                    'CODEX_CONTAINER_IMAGE': IMAGE, 'CODEX_CONTAINER_ENGINE_IMAGE': ENGINE_IMAGE,
-                    'CODEX_CONTAINER_STATE_DIR': str(self.native / 'state')}
+                    'HULL_JADE_NETWORK': 'unrestricted', 'HULL_JADE_MAINTENANCE': '1',
+                    'HULL_JADE_IMAGE': IMAGE, 'HULL_JADE_ENGINE_IMAGE': ENGINE_IMAGE,
+                    'HULL_JADE_STATE_DIR': str(self.native / 'state')}
         if os.environ.get('CONTAINER_HOST'):
             self.env['CONTAINER_HOST'] = os.environ['CONTAINER_HOST']
-        self.add_image('sample', 'localhost/sandbox-test-sample:1')
+        self.add_image('sample', 'localhost/hull-test-sample:1')
 
     def toolchain(self, *args):
         # Operator recipes stay outside the directory the command runs from.
@@ -719,14 +719,14 @@ class SessionEngineTests(unittest.TestCase):
                         env=self.env, cwd=self.project, capture_output=True, timeout=300)
 
     def shell(self, script, timeout=180, **overrides):
-        return subprocess.run([str(WRAPPER), '--container-shell'], cwd=self.project, env=self.env | overrides,
+        return subprocess.run([str(WRAPPER), '--hull-shell'], cwd=self.project, env=self.env | overrides,
                               input='set -Eeuo pipefail\n' + script, text=True, capture_output=True, timeout=timeout)
 
     def assert_success(self, result):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def engines(self):
-        listing = subprocess.run(['podman', 'ps', '--all', '--filter', 'label=sandbox-engine.owner',
+        listing = subprocess.run(['podman', 'ps', '--all', '--filter', 'label=hull-engine.owner',
                                   '--format', '{{.Names}}'], capture_output=True, text=True, check=True).stdout
         return [name for name in listing.split() if name.startswith(self.project.name + '-engine-')]
 
@@ -738,24 +738,24 @@ class SessionEngineTests(unittest.TestCase):
 test "$CONTAINER_HOST" = tcp://127.0.0.1:2375
 test "$DOCKER_HOST" = tcp://127.0.0.1:2375
 test "$(podman info --format '{{.Host.Security.Rootless}}')" = true
-view=$(podman run --rm --network=none localhost/sandbox-test-sample:1 sh -c \
+view=$(podman run --rm --network=none localhost/hull-test-sample:1 sh -c \
   'echo "$(cat /proc/1/comm) $(ls /proc | grep -c "^[0-9]") $(cat /proc/sys/kernel/hostname) $(ls -A /run/secrets 2>/dev/null | wc -l)"')
 set -- $view
 test "$1" = sh && test "$2" -le 4 && test "$3" != "$(cat /proc/sys/kernel/hostname)" && test "$4" = 0
 echo "NESTED_VIEW $view"
-podman run --rm --network=none -v "$PWD:$PWD" -w "$PWD" localhost/sandbox-test-sample:1 sh -c 'echo nested > nested-file'
+podman run --rm --network=none -v "$PWD:$PWD" -w "$PWD" localhost/hull-test-sample:1 sh -c 'echo nested > nested-file'
 test "$(stat -c %u nested-file)" = "$(id -u)"
-podman run --rm --network=none -v /etc:/outside:ro localhost/sandbox-test-sample:1 grep -q k8s-file /outside/containers/containers.conf
-! podman rmi localhost/sandbox-test-sample:1
-podman image exists localhost/sandbox-test-sample:1
+podman run --rm --network=none -v /etc:/outside:ro localhost/hull-test-sample:1 grep -q k8s-file /outside/containers/containers.conf
+! podman rmi localhost/hull-test-sample:1
+podman image exists localhost/hull-test-sample:1
 # Builds and the extraction of new layers (pull, load) chroot (design D4).
-mkdir .build-context && printf 'FROM localhost/sandbox-test-sample:1\nRUN echo built > /built\n' > .build-context/Containerfile
-podman build --quiet --pull=never --tag localhost/sandbox-test-built:1 .build-context >/dev/null
-test "$(podman run --rm --network=none localhost/sandbox-test-built:1 cat /built)" = built
-podman save --quiet --output .built.tar localhost/sandbox-test-built:1
-podman rmi localhost/sandbox-test-built:1 >/dev/null
+mkdir .build-context && printf 'FROM localhost/hull-test-sample:1\nRUN echo built > /built\n' > .build-context/Containerfile
+podman build --quiet --pull=never --tag localhost/hull-test-built:1 .build-context >/dev/null
+test "$(podman run --rm --network=none localhost/hull-test-built:1 cat /built)" = built
+podman save --quiet --output .built.tar localhost/hull-test-built:1
+podman rmi localhost/hull-test-built:1 >/dev/null
 podman load --quiet --input .built.tar >/dev/null
-podman image exists localhost/sandbox-test-built:1
+podman image exists localhost/hull-test-built:1
 rm -rf .build-context .built.tar
 echo ENGINE_SESSION_OK
 """)
@@ -772,8 +772,8 @@ echo ENGINE_SESSION_OK
             self.skipTest('the engine does not use the process rlimit fallback')
         start_crowd(self, self.env, 520)
         result = self.shell('test "$(grep "^Max processes" /proc/self/limits | tr -s " " | cut -d" " -f3,4)" = "512 512"\n'
-                            'podman run --rm --network=none localhost/sandbox-test-sample:1 true\n'
-                            'echo NESTED_BESIDE_CROWD_OK\n', CODEX_CONTAINER_PIDS_LIMIT='512')
+                            'podman run --rm --network=none localhost/hull-test-sample:1 true\n'
+                            'echo NESTED_BESIDE_CROWD_OK\n', HULL_JADE_PIDS_LIMIT='512')
         self.assert_success(result)
         self.assertIn('NESTED_BESIDE_CROWD_OK', result.stdout)
         self.assertIn('container engine process budget enforced through the process rlimit (460 tasks', result.stderr)
@@ -789,14 +789,14 @@ echo ENGINE_SESSION_OK
     def test_live_image_and_isolated_concurrent_sessions(self):
         # session-container-engine: Image added during a session / Two sessions.
         marker = self.project / '.image-added'
-        first = subprocess.Popen([str(WRAPPER), '--container-shell'], cwd=self.project, env=self.env,
+        first = subprocess.Popen([str(WRAPPER), '--hull-shell'], cwd=self.project, env=self.env,
                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(lambda: first.poll() is None and first.kill())
         first.stdin.write(r"""set -Eeuo pipefail
-podman run -d --name first-session-marker --network=none localhost/sandbox-test-sample:1 sleep 120 >/dev/null
+podman run -d --name first-session-marker --network=none localhost/hull-test-sample:1 sleep 120 >/dev/null
 echo FIRST_READY
 while [ ! -e .image-added ]; do sleep 0.2; done
-podman run --rm --network=none localhost/sandbox-test-live:1 true
+podman run --rm --network=none localhost/hull-test-live:1 true
 echo LIVE_IMAGE_OK
 podman rm -f -t 0 first-session-marker >/dev/null
 """)
@@ -806,7 +806,7 @@ podman rm -f -t 0 first-session-marker >/dev/null
         second = self.shell('! podman container exists first-session-marker\n'
                             'test -z "$(podman ps --all --quiet)"\necho SECOND_ISOLATED\n')
         self.assert_success(second)
-        self.add_image('live', 'localhost/sandbox-test-live:1')
+        self.add_image('live', 'localhost/hull-test-live:1')
         marker.touch()
         stdout, stderr = first.communicate(timeout=180)
         self.assertEqual(first.returncode, 0, stdout + stderr)

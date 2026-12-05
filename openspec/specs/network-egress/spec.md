@@ -7,11 +7,11 @@ Let the operator select offline, read-only dependency mirror, provider-restricte
 ## Requirements
 
 ### Requirement: Operator-selected runtime modes
-The wrapper SHALL accept `CODEX_CONTAINER_NETWORK=offline|mirror|provider|unrestricted` from explicit operator configuration or the validated managed launcher. `mirror` SHALL require explicit selection or a validated saved operator choice. An ordinary launch with an unset or empty mode SHALL select `provider`, and SHALL stop with setup guidance before engine calls, state creation or image operations when the provider settings are missing. Other values SHALL fail before image operations. Only explicit `unrestricted` SHALL remove the runtime destination boundary. Agent-writable configuration SHALL NOT select or broaden the outer policy.
+The wrapper SHALL accept `HULL_JADE_NETWORK=offline|mirror|provider|unrestricted` from explicit operator configuration or the validated managed launcher. `mirror` SHALL require explicit selection or a validated saved operator choice. An ordinary launch with an unset or empty mode SHALL select `provider`, and SHALL stop with setup guidance before engine calls, state creation or image operations when the provider settings are missing. Other values SHALL fail before image operations. Only explicit `unrestricted` SHALL remove the runtime destination boundary. Agent-writable configuration SHALL NOT select or broaden the outer policy.
 
 #### Scenario: Missing and invalid selection
 - **WHEN** an ordinary invocation leaves the mode unset or empty without provider settings
-- **THEN** it exits nonzero with setup-required guidance naming `--container-setup` and `CODEX_CONTAINER_NETWORK`, before any engine call or state creation
+- **THEN** it exits nonzero with setup-required guidance naming `--hull-setup` and `HULL_JADE_NETWORK`, before any engine call or state creation
 - **AND** an unknown nonempty mode fails with an invalid-mode diagnostic without image operations or agent startup
 
 #### Scenario: Provider by default
@@ -37,12 +37,12 @@ The wrapper SHALL accept `CODEX_CONTAINER_NETWORK=offline|mirror|provider|unrest
 - **THEN** the session has direct networking with the common launcher hardening, and a session container engine when the library holds an image, and needs no host Python, guard or qualification report
 
 #### Scenario: Qualification is not an ordinary session
-- **WHEN** `--container-qualify` runs with no effective mode
+- **WHEN** `--hull-qualify` runs with no effective mode
 - **THEN** it qualifies the default mode, `provider`, with its protected fixtures, as the launcher and every Python helper resolve it
 - **AND** neither the operation nor its internal probe admits an arbitrary application command or bypasses enforcement
 
 #### Scenario: Explicit mirror mode
-- **WHEN** `CODEX_CONTAINER_NETWORK=mirror` is selected for a qualified installation
+- **WHEN** `HULL_JADE_NETWORK=mirror` is selected for a qualified installation
 - **THEN** the session reports `network mode=mirror` and reaches approved dependency profiles through the confined mirror
 - **AND** the launch uses the restricted guard and no provider policy or authentication method
 
@@ -80,7 +80,7 @@ Restricted sessions SHALL admit native Linux and WSL2 x86_64 installations and L
 - **AND** no privilege addition, weakened OCI profile, kernel change or unrestricted retry occurs
 
 #### Scenario: Native approvals cannot remove confinement
-- **WHEN** a session forks, execs, creates threads, or runs with `CODEX_YOLO` or Codex's own sandbox disabled
+- **WHEN** a session forks, execs, creates threads, or runs with `HULL_JADE_YOLO` or Codex's own sandbox disabled
 - **THEN** all agent-controlled descendants keep both enforcement layers and cannot acquire unfiltered external peers
 
 #### Scenario: Active security modules
@@ -307,7 +307,7 @@ Provider mode SHALL set consistent uppercase and lowercase HTTP/HTTPS proxy valu
 #### Scenario: Host CA off and on
 - **WHEN** provider mode runs with host CA trust unset and then enabled with `1`
 - **THEN** the first run has no host CA mount or wrapper CA variables
-- **AND** the second has only the read-only bundle at `/codex-home/ca/bundle.pem` and the four CA variables pointing there
+- **AND** the second has only the read-only bundle at `/hull-home/ca/bundle.pem` and the four CA variables pointing there
 
 ### Requirement: Separate OpenAI authentication profiles
 Provider mode SHALL require a named protected profile. `openai-api` SHALL allow only `api.openai.com:443`. `openai-account` SHALL authorize only the measured hosts for ChatGPT sign-in without a browser callback, token refresh, model use and the OpenAI documentation MCP server. The explicitly selected extension `openai-api-docs` SHALL add only the measured documentation MCP hosts to `openai-api`. Wildcards SHALL NOT be used; other providers SHALL need separately named profiles.
@@ -332,7 +332,7 @@ Provider mode SHALL require a named protected profile. `openai-api` SHALL allow 
 - **AND** `openai-account`, operator-defined profiles, offline and unrestricted sessions receive no API key from the wrapper
 
 #### Scenario: Extra variables cannot carry the key to another method
-- **WHEN** `CODEX_CONTAINER_ENV_VARS` lists `OPENAI_API_KEY` in a provider session using `openai-account`
+- **WHEN** `HULL_JADE_ENV_VARS` lists `OPENAI_API_KEY` in a provider session using `openai-account`
 - **THEN** the name is skipped with a notice
 - **AND** in an unrestricted session the listed key is forwarded by name
 
@@ -343,7 +343,7 @@ Provider mode SHALL require a named protected profile. `openai-api` SHALL allow 
 
 #### Scenario: Base profiles stay unchanged and default
 - **WHEN** an operator runs setup or uses `openai-api`
-- **THEN** setup proposes `openai-account` for the account method and `openai-api` for the API method, `openai-api` denies the documentation host, and `openai-api-docs` requires an explicit `CODEX_CONTAINER_NETWORK_PROFILE` and its own qualification
+- **THEN** setup proposes `openai-account` for the account method and `openai-api` for the API method, `openai-api` denies the documentation host, and `openai-api-docs` requires an explicit `HULL_JADE_NETWORK_PROFILE` and its own qualification
 
 ### Requirement: Optional traffic remains opt-in
 Provider sessions SHALL disable Codex update checks, analytics, feedback upload, OTEL export and remote MCP or connectors where supported, with protected launch arguments or variables that writable `config.toml` cannot override. The only remote MCP endpoint a profile MAY admit is the OpenAI documentation MCP, under `openai-account` or the explicitly selected `openai-api-docs`. A missing disable control SHALL NOT broaden the allowlist. Shell and YOLO modes SHALL keep the same outer restrictions.
@@ -361,7 +361,7 @@ Provider sessions SHALL disable Codex update checks, analytics, feedback upload,
 - **THEN** the protected `--no-daemon` keeps Codex from printing the "Running without the shared background server" notice, and documentation explains why the shared server is not used under the guard
 
 ### Requirement: Session-owned egress resource lifecycle
-Proxy resources, setup channels, transport endpoints, configuration and local clients SHALL have unique recoverable session ownership under `io.codex-container.*` labels. Setup failure SHALL stop launch and remove only owned resources. Cleanup SHALL share the launcher's bounded shutdown budget and preserve the primary exit status. Proxy failure SHALL leave outbound attempts closed without changing mode.
+Proxy resources, setup channels, transport endpoints, configuration and local clients SHALL have unique recoverable session ownership under `io.hull-jade.*` labels. Setup failure SHALL stop launch and remove only owned resources. Cleanup SHALL share the launcher's bounded shutdown budget and preserve the primary exit status. Proxy failure SHALL leave outbound attempts closed without changing mode.
 
 #### Scenario: Concurrent sessions and setup interruption
 - **WHEN** sessions with different policies start concurrently or setup is interrupted after resource creation
@@ -455,7 +455,7 @@ Restricted preparation SHALL require Linux x86_64 or a native Linux aarch64 Podm
 - **AND** host-side platform claims or emulated x86_64 binaries cannot satisfy the native architecture check
 
 ### Requirement: Credential-free local enforcement qualification
-`--container-qualify` and an eligible protected managed restricted launch needing fresh evidence SHALL run a bounded credential-free gate through the production launch and guard path and write a protected report. The qualified code identity SHALL include `launcher/core.sh` and `agent/launcher.sh`. Required denial checks SHALL have positive controls or show enforcing syscall rejection; missing fixtures, skipped checks, unrelated connectivity failure, or unavailable transport evidence SHALL fail qualification.
+`--hull-qualify` and an eligible protected managed restricted launch needing fresh evidence SHALL run a bounded credential-free gate through the production launch and guard path and write a protected report. The qualified code identity SHALL include `launcher/core.sh` and `agent/launcher.sh`. Required denial checks SHALL have positive controls or show enforcing syscall rejection; missing fixtures, skipped checks, unrelated connectivity failure, or unavailable transport evidence SHALL fail qualification.
 
 #### Scenario: Mandatory IP and IPC controls
 - **WHEN** offline, mirror or provider mode is qualified
@@ -473,7 +473,7 @@ Restricted preparation SHALL require Linux x86_64 or a native Linux aarch64 Podm
 
 #### Scenario: Documented requalification triggers
 - **WHEN** the host reboots, or the active SELinux/AppArmor policy cannot be identified
-- **THEN** a protected managed launch qualifies on the new boot before application execution, and a direct manual launch requires `--container-qualify` for that boot
+- **THEN** a protected managed launch qualifies on the new boot before application execution, and a direct manual launch requires `--hull-qualify` for that boot
 - **AND** an unidentifiable policy prevents evidence reuse and forces full qualification before restricted application execution
 - **AND** the shipped release acceptance inventory is empty and the gate cannot add entries, so no installation reports release-measured
 
@@ -542,14 +542,14 @@ All Codex-specific values used by shared network, launcher and setup components 
 - **THEN** restricted preflight fails naming the file
 
 ### Requirement: Agent-neutral shared sandbox components
-The shared `launcher/`, `network/` and `setup/` components and shared tests, including the compiled guard, `tests/test_launcher.py` and `tests/fake_podman.py`, SHALL contain no agent identifiers. They SHALL stay byte-identical to the reference copies in `sandbox-container`, checked by the unchanged `tests/test_alignment.py` and the per-agent SHA-256 manifest. In-container paths, the guard name and the multiplex protocol marker SHALL be agent-neutral. Host-visible images, labels, variables and installation paths SHALL come from the profile.
+The shared `launcher/`, `network/` and `setup/` components and shared tests, including the compiled guard, `tests/test_launcher.py` and `tests/fake_podman.py`, SHALL contain no agent identifiers. They SHALL stay byte-identical to the reference copies in `hull-core`, checked by the unchanged `tests/test_alignment.py` and the per-agent SHA-256 manifest. In-container paths, the guard name and the multiplex protocol marker SHALL be agent-neutral. Host-visible images, labels, variables and installation paths SHALL come from the profile.
 
 #### Scenario: Shared component contains an agent identifier
 - **WHEN** a shared launcher, network or setup file contains an identifier declared by the profile outside the documented allow-list
 - **THEN** the credential-free alignment check fails
 
 #### Scenario: Shared component differs from the reference
-- **WHEN** a copied shared file differs from its SHA-256 recorded for the reference tag, or `diff -r` against a sibling `sandbox-container` checkout at that tag reports a difference
+- **WHEN** a copied shared file differs from its SHA-256 recorded for the reference tag, or `diff -r` against a sibling `hull-core` checkout at that tag reports a difference
 - **THEN** the credential-free alignment check fails
 
 #### Scenario: Unlisted file in a shared directory
@@ -616,10 +616,10 @@ Documentation SHALL map N01–N14 and C01–C12 to implementation and acceptance
 
 #### Scenario: Parity table
 - **WHEN** a reader compares the five wrappers
-- **THEN** `docs/network-contract.md` here and in `sandbox-container` show the same Codex row, with authenticated compatibility recorded as pending until the operator checks run
+- **THEN** `docs/network-contract.md` here and in `hull-core` show the same Codex row, with authenticated compatibility recorded as pending until the operator checks run
 
 ### Requirement: Private runtime hierarchies admit only verified read-only masks
-Before agent code runs, the restricted bootstrap SHALL reject every nested mount below `/tmp`, `/run` and `/var/tmp`, except the engine metadata file `/run/.containerenv`, the provider runtime `/run/sandbox-egress` and `/run/secrets` when it is a `tmpfs` whose per-mount options are read-only. Provider proxies and qualification gate containers SHALL also receive the read-only `/run/secrets` mask.
+Before agent code runs, the restricted bootstrap SHALL reject every nested mount below `/tmp`, `/run` and `/var/tmp`, except the engine metadata file `/run/.containerenv`, the provider runtime `/run/hull-egress` and `/run/secrets` when it is a `tmpfs` whose per-mount options are read-only. Provider proxies and qualification gate containers SHALL also receive the read-only `/run/secrets` mask.
 
 #### Scenario: Read-only secrets mask
 - **WHEN** a restricted session starts with the read-only tmpfs mask at `/run/secrets`

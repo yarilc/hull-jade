@@ -17,7 +17,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-WRAPPER = ROOT / 'codex-container.sh'
+WRAPPER = ROOT / 'hull-jade.sh'
 FAKE = (ROOT / 'tests/fake_podman.py').read_text()
 sys.path.insert(0, str(ROOT / 'tests'))
 from test_launcher import build_inputs_hash, synthetic_install  # noqa: E402
@@ -29,7 +29,7 @@ PROVIDER_ONLY = ['-c', 'check_for_update_on_startup=false', '-c', 'analytics.ena
                  '-c', 'otel.trace_exporter="none"', '-c', 'otel.metrics_exporter="none"',
                  '-c', 'features.apps=false', '-c', 'features.plugins=false',
                  '-c', 'features.remote_plugin=false', '-c', 'features.plugin_discovery_prefetch=false']
-RELAY = ['/usr/bin/python3', '-I', '/opt/sandbox-egress/relay.py']
+RELAY = ['/usr/bin/python3', '-I', '/opt/hull-egress/relay.py']
 # Codex's build hook adds the relay's revision module to the core's fixed inputs.
 LABEL_INPUTS = ('network/revisions.py',)
 BYPASS = '--yolo'
@@ -39,7 +39,7 @@ FALSE = ('', '0', 'false', 'FaLsE', 'no', 'nO')
 
 class WrapperTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='codex-wrapper-', dir=os.environ.get('SANDBOX_TEST_TMPDIR'))
+        self.tmp = tempfile.TemporaryDirectory(prefix='codex-wrapper-', dir=os.environ.get('HULL_TEST_TMPDIR'))
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name)
         self.bin = self.base / 'bin'
@@ -51,7 +51,7 @@ class WrapperTests(unittest.TestCase):
         self.project.mkdir(parents=True)
         self.log = self.base / 'calls.jsonl'
         self.env = {'PATH': str(self.bin) + ':' + os.environ['PATH'], 'HOME': str(self.base / 'host-home'),
-                    'CODEX_CONTAINER_NETWORK': 'unrestricted', 'CODEX_CONTAINER_MAINTENANCE': '1',
+                    'HULL_JADE_NETWORK': 'unrestricted', 'HULL_JADE_MAINTENANCE': '1',
                     'FAKE_LABEL_HASH': build_inputs_hash(ROOT, LABEL_INPUTS), 'FAKE_LOG': str(self.log)}
 
     def run_wrapper(self, *args, wrapper=WRAPPER, **env):
@@ -72,27 +72,27 @@ class WrapperTests(unittest.TestCase):
     @staticmethod
     def command(create):
         """Everything after the image: the entrypoint's arguments."""
-        return create[next(i for i, a in enumerate(create) if a.startswith('localhost/codex-cli')) + 1:]
+        return create[next(i for i, a in enumerate(create) if a.startswith('localhost/hull-jade')) + 1:]
 
     def test_help_documents_the_bypass_and_the_provider_hosts(self):
-        result = subprocess.run(['/bin/bash', str(WRAPPER), '--container-help'], cwd=self.project,
+        result = subprocess.run(['/bin/bash', str(WRAPPER), '--hull-help'], cwd=self.project,
                                 env={'PATH': '/usr/bin:/bin', 'HOME': self.env['HOME']},
                                 text=True, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for text in ('CODEX_YOLO', BYPASS, 'OPENAI_API_KEY', 'openai-api-docs',
+        for text in ('HULL_JADE_YOLO', BYPASS, 'OPENAI_API_KEY', 'openai-api-docs',
                      'openai-account: auth.openai.com, chatgpt.com, developers.openai.com',
                      'openai-api: api.openai.com'):
             self.assertIn(text, result.stdout)
-        self.assertLess(result.stdout.index('CODEX_CONTAINER_NETWORK'), result.stdout.index('CODEX_YOLO'))
-        self.assertIn('Host Podman delegation was removed: CODEX_CONTAINER_PODMAN=1 stops startup.', result.stdout)
+        self.assertLess(result.stdout.index('HULL_JADE_NETWORK'), result.stdout.index('HULL_JADE_YOLO'))
+        self.assertIn('Host Podman delegation was removed: HULL_JADE_PODMAN=1 stops startup.', result.stdout)
         self.assertFalse(self.log.exists())
 
     def test_yolo_case_insensitive_and_no_socket(self):
         # Host Podman delegation was removed: no combination mounts a Podman socket.
         for shell, value in itertools.product((False, True), TRUE + FALSE):
             with self.subTest(shell=shell, value=value):
-                options = ['--container-shell'] if shell else []
-                result = self.run_wrapper(*options, 'exec', 'prompt with spaces', '', CODEX_YOLO=value)
+                options = ['--hull-shell'] if shell else []
+                result = self.run_wrapper(*options, 'exec', 'prompt with spaces', '', HULL_JADE_YOLO=value)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 create = self.agent_create()
                 self.assertEqual(BYPASS in create, not shell and value in TRUE)
@@ -102,23 +102,23 @@ class WrapperTests(unittest.TestCase):
                     expected.insert(0, BYPASS)
                 self.assertEqual(create[-len(expected):], expected)
         # A user --yolo is an ordinary Codex argument, not the wrapper's bypass.
-        result = self.run_wrapper('--yolo', 'exec', 'prompt', CODEX_YOLO='FaLsE')
+        result = self.run_wrapper('--yolo', 'exec', 'prompt', HULL_JADE_YOLO='FaLsE')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.command(self.agent_create()), ['--yolo', 'exec', 'prompt'])
         for shell, value in itertools.product((False, True), ('enabled', '2', ' true ', 'YeS ', ' FaLsE')):
             with self.subTest(shell=shell, invalid=value):
-                options = ['--container-shell'] if shell else []
-                result = self.run_wrapper(*options, CODEX_YOLO=value)
+                options = ['--hull-shell'] if shell else []
+                result = self.run_wrapper(*options, HULL_JADE_YOLO=value)
                 self.assertEqual(result.returncode, 1)
-                self.assertIn('CODEX_YOLO', result.stderr)
+                self.assertIn('HULL_JADE_YOLO', result.stderr)
                 self.assertFalse(any(c[0] in ('build', 'create') for c in self.calls()))
 
     def test_permissions_and_hardening_independent_of_yolo(self):
-        # The leftover CODEX_CONTAINER_PODMAN opt-in is refused by the shared core
+        # The leftover HULL_JADE_PODMAN opt-in is refused by the shared core
         # (tests/test_launcher.py); here only the bypass hook varies.
         for yolo in ('0', '1'):
             with self.subTest(yolo=yolo):
-                result = self.run_wrapper('exec', 'a prompt', '', CODEX_YOLO=yolo)
+                result = self.run_wrapper('exec', 'a prompt', '', HULL_JADE_YOLO=yolo)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 create = self.agent_create()
                 self.assertEqual(BYPASS in create, yolo == '1')
@@ -132,7 +132,7 @@ class WrapperTests(unittest.TestCase):
     def test_unrestricted_codex_keeps_its_own_sandbox(self):
         for yolo in ('', '1'):
             with self.subTest(yolo=yolo):
-                result = self.run_wrapper('exec', 'x', CODEX_YOLO=yolo, OPENAI_API_KEY='host-key')
+                result = self.run_wrapper('exec', 'x', HULL_JADE_YOLO=yolo, OPENAI_API_KEY='host-key')
                 self.assertEqual(result.returncode, 0, result.stderr)
                 create = self.agent_create()
                 self.assertEqual(self.command(create), [*([BYPASS] if yolo else []), 'exec', 'x'])
@@ -142,14 +142,14 @@ class WrapperTests(unittest.TestCase):
                 self.assertNotIn('OPENAI_API_KEY', self.environment(create))
 
     def test_unrestricted_api_key_only_by_explicit_name(self):
-        result = self.run_wrapper('exec', 'x', OPENAI_API_KEY='host-key', CODEX_CONTAINER_ENV_VARS='OPENAI_API_KEY')
+        result = self.run_wrapper('exec', 'x', OPENAI_API_KEY='host-key', HULL_JADE_ENV_VARS='OPENAI_API_KEY')
         self.assertEqual(result.returncode, 0, result.stderr)
         create = self.agent_create()
         self.assertIn('OPENAI_API_KEY', self.environment(create))
         self.assertNotIn('host-key', ' '.join(create))
 
     def test_shell_mode_receives_no_codex_arguments(self):
-        result = self.run_wrapper('--container-shell', '-c', 'echo ok', CODEX_YOLO='1')
+        result = self.run_wrapper('--hull-shell', '-c', 'echo ok', HULL_JADE_YOLO='1')
         self.assertEqual(result.returncode, 0, result.stderr)
         create = self.agent_create()
         self.assertEqual(create[create.index('--entrypoint') + 1], '/bin/bash')
@@ -167,7 +167,7 @@ class WrapperTests(unittest.TestCase):
         result = self.run_wrapper('exec', 'x', wrapper=wrapper)
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn('is stale for the current build inputs', result.stderr)
-        self.assertIn('--container-build', result.stderr)
+        self.assertIn('--hull-build', result.stderr)
         self.assertFalse(any(call[0] in ('create', 'build', 'pull') for call in self.calls()))
 
 
@@ -185,25 +185,25 @@ class RestrictedTests(WrapperTests):
                            'FAKE_INFO': 'true linux true', 'CONTAINER_HOST': 'unix:///run/service.sock'}
 
     def run_offline(self, *args, **env):
-        return self.run_wrapper(*args, wrapper=self.wrapper, CODEX_CONTAINER_NETWORK='offline',
+        return self.run_wrapper(*args, wrapper=self.wrapper, HULL_JADE_NETWORK='offline',
                                 **(self.restricted | env))
 
     def run_provider(self, *args, profile='openai-api', **env):
-        return self.run_wrapper(*args, wrapper=self.wrapper, CODEX_CONTAINER_NETWORK='provider',
-                                CODEX_CONTAINER_NETWORK_PROFILE=profile,
-                                CODEX_CONTAINER_NETWORK_POLICY=str(self.policy),
-                                CODEX_CONTAINER_NETWORK_RUNTIME_DIR=str(self.runtime),
-                                CODEX_CONTAINER_EGRESS_IMAGE='sha256:' + 'e' * 64, **(self.restricted | env))
+        return self.run_wrapper(*args, wrapper=self.wrapper, HULL_JADE_NETWORK='provider',
+                                HULL_JADE_NETWORK_PROFILE=profile,
+                                HULL_JADE_NETWORK_POLICY=str(self.policy),
+                                HULL_JADE_NETWORK_RUNTIME_DIR=str(self.runtime),
+                                HULL_JADE_EGRESS_IMAGE='sha256:' + 'e' * 64, **(self.restricted | env))
 
     def run_mirror(self, *args, **env):
-        return self.run_wrapper(*args, wrapper=self.wrapper, CODEX_CONTAINER_NETWORK='mirror',
-                                CODEX_CONTAINER_NETWORK_RUNTIME_DIR=str(self.runtime),
-                                CODEX_CONTAINER_EGRESS_IMAGE='sha256:' + 'e' * 64, **(self.restricted | env))
+        return self.run_wrapper(*args, wrapper=self.wrapper, HULL_JADE_NETWORK='mirror',
+                                HULL_JADE_NETWORK_RUNTIME_DIR=str(self.runtime),
+                                HULL_JADE_EGRESS_IMAGE='sha256:' + 'e' * 64, **(self.restricted | env))
 
     def tail(self, create):
         """The Codex command after the guard's mode separator and, in provider mode, the relay.
 
-        Since sandbox-ref-37 the relay takes its mirror mode switch before the command."""
+        Since hull-ref-37 the relay takes its mirror mode switch before the command."""
         command = create[create.index('--') + 1:]
         if command[:len(RELAY)] != RELAY:
             return command
@@ -214,7 +214,7 @@ class RestrictedTests(WrapperTests):
         for yolo in ('', '1'):
             with self.subTest(yolo=yolo):
                 result = self.run_offline('-c', 'sandbox_mode="read-only"', 'exec', 'hello world', '',
-                                          CODEX_YOLO=yolo)
+                                          HULL_JADE_YOLO=yolo)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 create = self.agent_create()
                 self.assertIn('--network=none', create)
@@ -226,7 +226,7 @@ class RestrictedTests(WrapperTests):
         for profile, yolo in (('openai-api', ''), ('openai-account', '1'), ('openai-api-docs', '1')):
             with self.subTest(profile=profile, yolo=yolo):
                 result = self.run_provider('-c', 'analytics.enabled=true', 'exec', 'x', profile=profile,
-                                           CODEX_YOLO=yolo)
+                                           HULL_JADE_YOLO=yolo)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(f'network profile={profile}', result.stderr)
                 create = self.agent_create()
@@ -238,7 +238,7 @@ class RestrictedTests(WrapperTests):
     def test_mirror_protected_arguments_without_provider_overrides(self):
         for yolo in ('', '1'):
             with self.subTest(yolo=yolo):
-                result = self.run_mirror('exec', 'x', CODEX_YOLO=yolo)
+                result = self.run_mirror('exec', 'x', HULL_JADE_YOLO=yolo)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 create = self.agent_create()
                 command = create[create.index('--') + 1:]
@@ -259,7 +259,7 @@ class RestrictedTests(WrapperTests):
         self.assertNotIn('OPENAI_API_KEY', self.environment(self.agent_create()))
 
     def test_account_profile_never_receives_the_api_key(self):
-        result = self.run_provider('exec', 'x', profile='openai-account', CODEX_CONTAINER_ENV_VARS='OPENAI_API_KEY')
+        result = self.run_provider('exec', 'x', profile='openai-account', HULL_JADE_ENV_VARS='OPENAI_API_KEY')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('OPENAI_API_KEY', self.environment(self.agent_create()))
         self.assertIn('OPENAI_API_KEY', result.stderr)
@@ -267,7 +267,7 @@ class RestrictedTests(WrapperTests):
     def test_restricted_shell_receives_no_codex_arguments(self):
         for run in (self.run_offline, self.run_mirror, self.run_provider):
             with self.subTest(mode=run.__name__):
-                result = run('--container-shell', '-c', 'echo ok', CODEX_YOLO='1')
+                result = run('--hull-shell', '-c', 'echo ok', HULL_JADE_YOLO='1')
                 self.assertEqual(result.returncode, 0, result.stderr)
                 create = self.agent_create()
                 self.assertEqual(self.tail(create), ['/bin/bash', '-c', 'echo ok'])
@@ -275,24 +275,24 @@ class RestrictedTests(WrapperTests):
 
     def test_qualification_probe_receives_no_codex_arguments(self):
         # The shared synthetic installation's control answers qualification-input. Since
-        # sandbox-ref-54 the offline probe runs only in the gate's canonical scratch tree
+        # hull-ref-54 the offline probe runs only in the gate's canonical scratch tree
         # beside the installation, as the gate creates it (network/session.py).
         installation = self.wrapper.parent
         for name in ('qualification_probe.py', 'qualification_runtime.py'):
             shutil.copyfile(ROOT / 'network' / name, installation / 'network' / name)
-        phase = installation.parent / ('.codex-container-qualification-' + 'e' * 32 + '-test') / 'isolated'
+        phase = installation.parent / ('.hull-jade-qualification-' + 'e' * 32 + '-test') / 'isolated'
         self.project, home = phase / 'project', phase / 'home'
         for path in (phase.parent, phase, self.project, home):
             path.mkdir(mode=0o700)
         input_file = phase / 'input.json'
         input_file.write_text('{}')
         input_file.chmod(0o600)
-        result = self.run_offline('--container-qualify-probe', CODEX_YOLO='1', HOME=str(home),
-                                  CODEX_CONTAINER_STATE_DIR=str(phase / 'state'),
-                                  CODEX_CONTAINER_QUALIFICATION_INPUT=str(input_file))
+        result = self.run_offline('--hull-qualify-probe', HULL_JADE_YOLO='1', HOME=str(home),
+                                  HULL_JADE_STATE_DIR=str(phase / 'state'),
+                                  HULL_JADE_QUALIFICATION_INPUT=str(input_file))
         self.assertEqual(result.returncode, 0, result.stderr)
         create = self.agent_create()
-        self.assertEqual(self.tail(create), ['/usr/bin/python3', '-I', '/opt/sandbox-egress/qualification_probe.py',
+        self.assertEqual(self.tail(create), ['/usr/bin/python3', '-I', '/opt/hull-egress/qualification_probe.py',
                                              'probe'])
         for argument in (BYPASS, '--no-daemon', 'sandbox_mode="danger-full-access"', EXEC):
             self.assertNotIn(argument, create)

@@ -1,6 +1,6 @@
 """Credential-free checks that the runtime image inputs are pinned (B05).
 
-Same parsing as the claude-container reference. The pinned Codex version must
+Same parsing as the hull-amber reference. The pinned Codex version must
 equal the policy's ``tested.cli``.
 """
 import ast
@@ -147,7 +147,7 @@ class ImagePinTests(unittest.TestCase):
         self.assertTrue(any('0.169.1' in item and '0.169.0' in item for item in message), message)
 
     def test_build_context_admits_only_the_relay_inputs(self):
-        self.assertIn('COPY network/relay.py network/mux.py network/revisions.py /opt/sandbox-egress/', self.recipe)
+        self.assertIn('COPY network/relay.py network/mux.py network/revisions.py /opt/hull-egress/', self.recipe)
         ignore = (ROOT / '.containerignore').read_text().split()
         admitted = [line[1:] for line in ignore if line.startswith('!')]
         self.assertEqual(admitted, ['Containerfile', '.containerignore', 'network', 'network/relay.py',
@@ -157,7 +157,7 @@ class ImagePinTests(unittest.TestCase):
     def test_workdir_exists_in_the_image(self):
         self.assertEqual(workdir_violations(self.recipe), [])
         self.assertIn('WORKDIR /workspace', self.recipe)
-        mutated = self.recipe.replace('mkdir -p /codex-home /workspace', 'mkdir -p /codex-home')
+        mutated = self.recipe.replace('mkdir -p /hull-home /workspace', 'mkdir -p /hull-home')
         self.assertNotEqual(mutated, self.recipe)
         self.assertEqual(workdir_violations(mutated), ['WORKDIR is not created by a build step: /workspace'])
         self.assertTrue(workdir_violations('FROM x@sha256:' + 'a' * 64 + '\nRUN mkdir -p /other\nWORKDIR /workspace\n'))
@@ -235,7 +235,7 @@ class ToolchainRecipeTests(unittest.TestCase):
         self.assertIn('!podman-build-secret*', ignore)
 
 
-# Build-context checks from sandbox-container tests/test_image_pins.py at sandbox-ref-37.
+# Build-context checks from hull-core tests/test_image_pins.py at hull-ref-37.
 def copied_sources(recipe):
     """Return local source paths copied by COPY instructions (excluding --from stages)."""
     sources = []

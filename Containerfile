@@ -6,8 +6,8 @@ ARG CODEX_VERSION=0.169.0
 ARG OPENSPEC_VERSION=2.0.0
 
 ENV DEBIAN_FRONTEND=noninteractive \
-    CODEX_HOME=/codex-home/.codex \
-    HOME=/codex-home
+    CODEX_HOME=/hull-home/.codex \
+    HOME=/hull-home
 
 # Debian packages are fetched only over verified HTTPS, so builds need no outbound
 # port 80. The slim base has no ca-certificates, so the pinned base's Node.js root
@@ -53,12 +53,12 @@ RUN --mount=type=secret,id=build-ca,required=false \
         "@openai/codex@${CODEX_VERSION}" \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /root/.npm \
-    && mkdir -p /codex-home /workspace \
-    && chmod 1777 /codex-home
+    && mkdir -p /hull-home /workspace \
+    && chmod 1777 /hull-home
 
 # Agent-side relay for restricted sessions; the guard is mounted from the
 # protected installation at launch, never baked into this image.
-COPY network/relay.py network/mux.py network/revisions.py /opt/sandbox-egress/
+COPY network/relay.py network/mux.py network/revisions.py /opt/hull-egress/
 
 # /workspace is created in the package step above: a WORKDIR missing from every
 # layer is created and chowned by the engine at each container start, which

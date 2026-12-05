@@ -7,7 +7,7 @@ Make runtime image selection and building predictable, preserving operational er
 ## Requirements
 
 ### Requirement: Build automatically only for a missing image
-Without an explicit build request, the wrapper SHALL use an existing selected image on image-existence status 0 and, only with exact `CODEX_CONTAINER_MAINTENANCE=1`, build it on status 1. Without it a missing image SHALL stop startup with maintenance guidance before any pull or build. Any other inspection status SHALL stop startup with no build, creation or application start. An existing image whose `build-inputs-hash` label does not match the current build inputs SHALL be refused with rebuild guidance. Engine, leftover delegation opt-in, network-mode, policy and state preconditions SHALL run before image operations.
+Without an explicit build request, the wrapper SHALL use an existing selected image on image-existence status 0 and, only with exact `HULL_JADE_MAINTENANCE=1`, build it on status 1. Without it a missing image SHALL stop startup with maintenance guidance before any pull or build. Any other inspection status SHALL stop startup with no build, creation or application start. An existing image whose `build-inputs-hash` label does not match the current build inputs SHALL be refused with rebuild guidance. Engine, leftover delegation opt-in, network-mode, policy and state preconditions SHALL run before image operations.
 
 #### Scenario: Image exists
 - **WHEN** inspection of the selected image returns 0 and its `build-inputs-hash` label matches
@@ -15,14 +15,14 @@ Without an explicit build request, the wrapper SHALL use an existing selected im
 
 #### Scenario: Stale image
 - **WHEN** the Containerfile or another build input changed after the image was built, or the image has no `build-inputs-hash` label
-- **THEN** a launch without `--container-build` stops before creation and names the rebuild command
+- **THEN** a launch without `--hull-build` stops before creation and names the rebuild command
 
 #### Scenario: Relay revision module changed
 - **WHEN** only `network/revisions.py` changed after the image was built
-- **THEN** the image's `build-inputs-hash` label no longer matches, and a launch without `--container-build` stops before creation and names the rebuild command
+- **THEN** the image's `build-inputs-hash` label no longer matches, and a launch without `--hull-build` stops before creation and names the rebuild command
 
 #### Scenario: Image is missing
-- **WHEN** inspection returns 1 and `CODEX_CONTAINER_MAINTENANCE=1` is set
+- **WHEN** inspection returns 1 and `HULL_JADE_MAINTENANCE=1` is set
 - **THEN** the wrapper builds the selected image and proceeds only if the build succeeds
 
 #### Scenario: Image is missing without maintenance authorization
@@ -35,18 +35,18 @@ Without an explicit build request, the wrapper SHALL use an existing selected im
 - **THEN** the wrapper reports an inspection failure and does not build or start a session
 
 #### Scenario: Restricted preconditions gate the build
-- **WHEN** a restricted session, including the default provider mode, lacks a protected installation or its provider settings, selects an invalid policy or an unsupported backend, or carries a leftover exact `CODEX_CONTAINER_PODMAN=1`
+- **WHEN** a restricted session, including the default provider mode, lacks a protected installation or its provider settings, selects an invalid policy or an unsupported backend, or carries a leftover exact `HULL_JADE_PODMAN=1`
 - **THEN** startup fails before any build, even with maintenance authorization
 
 ### Requirement: Preserve explicit image selection and builds
-The wrapper SHALL retain `CODEX_CONTAINER_IMAGE` and the existing default image. An image name with whitespace or control characters SHALL be refused before any engine operation. An explicit `--container-build` SHALL build the selected image without a successful existence check, and only with exact `CODEX_CONTAINER_MAINTENANCE=1`. A build SHALL pull any missing exact `FROM` base, then run `podman build --pull=never --format docker` without a timeout. `--container-build` with no Codex argument SHALL validate every launch setting, build and exit without a session; `--container-git-worktree` and `--container-shell` do not count as Codex arguments. A failed build SHALL stop startup. Maintenance SHALL NOT select a network mode.
+The wrapper SHALL retain `HULL_JADE_IMAGE` and the existing default image. An image name with whitespace or control characters SHALL be refused before any engine operation. An explicit `--hull-build` SHALL build the selected image without a successful existence check, and only with exact `HULL_JADE_MAINTENANCE=1`. A build SHALL pull any missing exact `FROM` base, then run `podman build --pull=never --format docker` without a timeout. `--hull-build` with no Codex argument SHALL validate every launch setting, build and exit without a session; `--hull-git-worktree` and `--hull-shell` do not count as Codex arguments. A failed build SHALL stop startup. Maintenance SHALL NOT select a network mode.
 
 #### Scenario: Explicit build with override
-- **WHEN** either session mode is invoked with `--container-build`, an image override, a Codex argument and `CODEX_CONTAINER_MAINTENANCE=1`
+- **WHEN** either session mode is invoked with `--hull-build`, an image override, a Codex argument and `HULL_JADE_MAINTENANCE=1`
 - **THEN** the wrapper builds the overridden image from the project's Containerfile and uses that image on success
 
 #### Scenario: Build-only operation
-- **WHEN** `--container-build` is given with maintenance authorization and no Codex argument, also together with `--container-git-worktree`
+- **WHEN** `--hull-build` is given with maintenance authorization and no Codex argument, also together with `--hull-git-worktree`
 - **THEN** the wrapper validates its settings, builds the image and exits with the build status without creating a container
 - **AND** an invalid setting, such as a leftover delegation opt-in, stops it before the build
 
@@ -55,11 +55,11 @@ The wrapper SHALL retain `CODEX_CONTAINER_IMAGE` and the existing default image.
 - **THEN** the wrapper reports the build failure and creates no session container
 
 #### Scenario: Explicit build without authorization
-- **WHEN** `--container-build` is requested without exact maintenance authorization
+- **WHEN** `--hull-build` is requested without exact maintenance authorization
 - **THEN** the wrapper exits before any build with maintenance guidance
 
 #### Scenario: Invalid image name
-- **WHEN** `CODEX_CONTAINER_IMAGE` contains a space, tab or control character
+- **WHEN** `HULL_JADE_IMAGE` contains a space, tab or control character
 - **THEN** the launch stops before any engine operation
 
 ### Requirement: Exclude repository content from build inputs by default
@@ -76,11 +76,11 @@ The project SHALL provide a `.containerignore` that excludes all application bui
 
 #### Scenario: Relay inputs are the only network files
 - **WHEN** the build context is evaluated
-- **THEN** only `network/relay.py`, `network/mux.py` and `network/revisions.py` are available from `network/`, and they are installed at `/opt/sandbox-egress/`
+- **THEN** only `network/relay.py`, `network/mux.py` and `network/revisions.py` are available from `network/`, and they are installed at `/opt/hull-egress/`
 
 ### Requirement: Document image and build-context policy
 
-`docs/linux.md` (linked from `README.md`) SHALL explain that image builds need the exact `CODEX_CONTAINER_MAINTENANCE=1`, that a build uses only the inputs `.containerignore` admits, that built images record a `build-inputs-hash` label and launches refuse stale images with the rebuild command, and that `--container-build` alone builds and exits without starting a session.
+`docs/linux.md` (linked from `README.md`) SHALL explain that image builds need the exact `HULL_JADE_MAINTENANCE=1`, that a build uses only the inputs `.containerignore` admits, that built images record a `build-inputs-hash` label and launches refuse stale images with the rebuild command, and that `--hull-build` alone builds and exits without starting a session.
 
 #### Scenario: Maintainer adds a local build input
 - **WHEN** a maintainer reads the build guidance in `docs/linux.md` before adding a local COPY or ADD instruction
@@ -90,7 +90,7 @@ The project SHALL provide a `.containerignore` that excludes all application bui
 The image recipe SHALL install exact versions of `@openai/codex` and `@fission-ai/openspec` recorded in the repository. It SHALL reference the base image by registry digest. No floating tag, `latest` specifier or version range SHALL select an image input. Codex self-update SHALL NOT change the installed version inside a session.
 
 #### Scenario: Build uses recorded versions
-- **WHEN** the image is built with `--container-build`
+- **WHEN** the image is built with `--hull-build`
 - **THEN** `codex --version` and `openspec --version` in the resulting image report exactly the recorded versions
 - **AND** the base layer comes from the recorded digest
 
@@ -99,7 +99,7 @@ The image recipe SHALL install exact versions of `@openai/codex` and `@fission-a
 - **THEN** the credential-free unit suite fails
 
 ### Requirement: Version updates follow explicit maintenance
-Documentation SHALL describe the update procedure: change the recorded versions or base digest in the recipe, update the policy's tested CLI version, rebuild explicitly with `CODEX_CONTAINER_MAINTENANCE=1` and `--container-build`, rerun the credential-free and real-engine checks and `--container-qualify`, and record the tested versions with the date in the validation record. Sessions SHALL NOT update the pinned inputs.
+Documentation SHALL describe the update procedure: change the recorded versions or base digest in the recipe, update the policy's tested CLI version, rebuild explicitly with `HULL_JADE_MAINTENANCE=1` and `--hull-build`, rerun the credential-free and real-engine checks and `--hull-qualify`, and record the tested versions with the date in the validation record. Sessions SHALL NOT update the pinned inputs.
 
 #### Scenario: Maintainer updates Codex
 - **WHEN** a maintainer follows the documented procedure to move to a new Codex version
@@ -125,7 +125,7 @@ Offline, mirror and provider launches SHALL resolve the selected runtime image t
 - **THEN** startup fails before agent execution
 
 ### Requirement: Proxy image acquisition requires maintenance and a digest
-Mirror and provider modes SHALL use the immutable egress proxy image named by `CODEX_CONTAINER_EGRESS_IMAGE`. An absent proxy image SHALL be pulled only with exact `CODEX_CONTAINER_MAINTENANCE=1` and only when the reference is pinned by digest. Otherwise startup SHALL fail with maintenance guidance before agent execution.
+Mirror and provider modes SHALL use the immutable egress proxy image named by `HULL_JADE_EGRESS_IMAGE`. An absent proxy image SHALL be pulled only with exact `HULL_JADE_MAINTENANCE=1` and only when the reference is pinned by digest. Otherwise startup SHALL fail with maintenance guidance before agent execution.
 
 #### Scenario: Proxy image absent without authorization
 - **WHEN** the proxy image is absent and maintenance is not authorized or the reference has no digest
@@ -155,11 +155,11 @@ Before Debian `ca-certificates` is installed, the recipe SHALL verify HTTPS pack
 - **AND** the Debian `ca-certificates` package is installed
 
 #### Scenario: Host CA trust disabled
-- **WHEN** setup or `--container-build` builds the runtime image with host CA trust disabled
+- **WHEN** setup or `--hull-build` builds the runtime image with host CA trust disabled
 - **THEN** the build receives no host CA bundle and verifies only against the base image's roots
 
 #### Scenario: TLS-intercepting network with host CA trust
-- **WHEN** setup or `--container-build` builds the runtime image with host CA trust enabled and a CA bundle that includes the network's interception CA
+- **WHEN** setup or `--hull-build` builds the runtime image with host CA trust enabled and a CA bundle that includes the network's interception CA
 - **THEN** the build receives that bundle only as a build secret, the HTTPS package fetches verify against it, and the build completes
 
 #### Scenario: Host CA bundle is not persisted

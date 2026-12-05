@@ -1,24 +1,24 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `sandbox-container` at tag `sandbox-ref-58`
+It is copied unchanged from `hull-core` at tag `hull-ref-1`
 (`setup/`); Codex values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
 
 Setup is the mandatory first step for new users. Run
-`bash ./codex-container.sh --container-setup` for routine installation, or
-`bash ./codex-container.sh --container-advanced-setup` to choose every setting,
+`bash ./hull-jade.sh --hull-setup` for routine installation, or
+`bash ./hull-jade.sh --hull-advanced-setup` to choose every setting,
 from a reviewed checkout as the non-root Linux/WSL user who will use the
 sandbox. Podman and its rootless dependencies must already be installed. Host
 Python 3, Bash and GNU coreutils are also required. Both setup commands need
 terminal stdin/stdout and must be used alone; redirected answers and
 combinations with launch flags or Codex arguments are rejected. Help is always
-available through `--container-help` without loading preferences or using Podman.
+available through `--hull-help` without loading preferences or using Podman.
 
 ## Choices and preparation
 
-Use `--container-setup` for routine installation. Press Enter to accept a
+Use `--hull-setup` for routine installation. Press Enter to accept a
 default.
 
 | Question | Default |
@@ -37,10 +37,10 @@ the CA prompts above.
 
 Basic setup selects Codex's `provider` mode with account authentication
 (`openai-account`, or a compatible saved provider method on rerun) and enables
-Codex permission bypass (`CODEX_YOLO`). On a fresh installation, basic setup
+Codex permission bypass (`HULL_JADE_YOLO`). On a fresh installation, basic setup
 uses shared state, the current workspace and the default installation, command
 and runtime paths. On rerun, basic setup proposes the fixed resource and CA
-defaults above, selects `provider` and `CODEX_YOLO`, and reuses applicable
+defaults above, selects `provider` and `HULL_JADE_YOLO`, and reuses applicable
 defaults for omitted choices such as installation location, state, provider
 method and session lifetime. It checks explicit, saved and default Unix
 endpoints for a verified same-host rootless Podman service; if none works, it
@@ -50,9 +50,9 @@ directly, refreshing prepared images and recompiling the guard where
 applicable, and skips the optional login prompt (reusing existing credentials
 or printing pending login instructions).
 
-Run `--container-advanced-setup` to choose networking (`offline`, `mirror`,
+Run `--hull-advanced-setup` to choose networking (`offline`, `mirror`,
 `provider`, `unrestricted`), account/API authentication (`openai-account` or
-`openai-api`), shared/fresh isolated state, permission bypass (`CODEX_YOLO`),
+`openai-api`), shared/fresh isolated state, permission bypass (`HULL_JADE_YOLO`),
 worktree scope, agent budgets and session lifetime, host CA trust,
 installation/command/egress paths, Podman endpoint, refresh/apply confirmation
 and optional account login. Fresh advanced setup defaults to `provider` with
@@ -63,7 +63,7 @@ mode. On Windows and macOS, advanced path prompts identify paths inside the
 Linux machine.
 
 The managed launcher applies the saved network choice. A direct invocation with
-`CODEX_CONTAINER_NETWORK` unset or empty selects `provider`; without a
+`HULL_JADE_NETWORK` unset or empty selects `provider`; without a
 protected installation or the saved provider settings it stops with setup
 guidance before engine queries or state creation. Setup is never started
 automatically. An explicit empty network override on a managed invocation also
@@ -90,7 +90,7 @@ PID and mount namespaces of the machine's systemd, where the Windows entry runs
 setup ([Windows with Podman machine](#windows-with-podman-machine)). In a plain
 `wsl.exe` shell of that distribution neither succeeds. When neither check
 succeeds, basic setup stops with guidance to make a service available (or use
-`--container-advanced-setup`), while advanced setup offers only unrestricted
+`--hull-advanced-setup`), while advanced setup offers only unrestricted
 networking:
 
 - it explains why, and asks `Continue with unrestricted networking?`, which
@@ -111,13 +111,13 @@ setup:
 The setup plan lists all four budget and lifetime values (`Agent memory limit`,
 `Agent CPU limit`, `Agent process limit` and `Session lifetime in seconds`).
 They are saved in schema 3 preferences and
-supplied by the managed launcher as `CODEX_CONTAINER_MEMORY_LIMIT`,
-`CODEX_CONTAINER_CPU_LIMIT`, `CODEX_CONTAINER_PIDS_LIMIT` and
-`CODEX_CONTAINER_RUN_TIMEOUT` unless those are exported. Smoke and
+supplied by the managed launcher as `HULL_JADE_MEMORY_LIMIT`,
+`HULL_JADE_CPU_LIMIT`, `HULL_JADE_PIDS_LIMIT` and
+`HULL_JADE_RUN_TIMEOUT` unless those are exported. Smoke and
 qualification use the saved values. To change a saved budget or lifetime, rerun
-setup (`--container-advanced-setup` for lifetime or custom settings). A managed
+setup (`--hull-advanced-setup` for lifetime or custom settings). A managed
 restricted launch qualifies an exported override before starting the session.
-For a direct manual launch, run `--container-qualify` with the same override.
+For a direct manual launch, run `--hull-qualify` with the same override.
 Preferences saved by an earlier release are upgraded. Schema 1 gets the
 default budgets, and schemas 1 and 2 lose the removed host Podman delegation
 settings. Saved
@@ -129,17 +129,17 @@ Setup smoke, qualification and optional login run in a private temporary
 workspace, never in the directory from which setup was started. Ordinary
 launches refuse sensitive workspace roots such as `/`, your home, system
 directories and WSL drive roots unless exact
-`CODEX_CONTAINER_ALLOW_UNSAFE_WORKSPACE=1` is set.
+`HULL_JADE_ALLOW_UNSAFE_WORKSPACE=1` is set.
 
 Operators can still invoke a manually prepared wrapper with explicit `offline`,
 `provider` or `unrestricted` mode. All existing prerequisites, protected paths,
 qualification and authority checks apply. Image maintenance additionally
-requires exact `CODEX_CONTAINER_MAINTENANCE=1`; that consent alone does not select
+requires exact `HULL_JADE_MAINTENANCE=1`; that consent alone does not select
 a mode. Help and standalone setup/qualification retain their own dispatch checks.
-Standalone `--container-qualify` qualifies the same default mode when no mode
+Standalone `--hull-qualify` qualifies the same default mode when no mode
 is set and can run only fixed controls, never a supplied application command.
 
-An unset or empty `CODEX_CONTAINER_NETWORK` selects `provider`, Codex's
+An unset or empty `HULL_JADE_NETWORK` selects `provider`, Codex's
 default. Without a protected installation or the saved provider settings, the
 launch stops with setup guidance; managed launchers supply the saved mode and
 settings. Install the updated protected wrapper through setup, or update and
@@ -169,8 +169,8 @@ account. Answering `no` stops basic setup before installation preparation and
 returns advanced setup to the network-mode question; no other mode is chosen
 for you. Acceptance is recorded independently for `provider` and `mirror` in
 `<installation>/network-acknowledgements.json` under the protected installation
-root, outside release directories, and reused by both `--container-setup` and
-`--container-advanced-setup` across reruns, upgrades and release rollbacks.
+root, outside release directories, and reused by both `--hull-setup` and
+`--hull-advanced-setup` across reruns, upgrades and release rollbacks.
 Existing installations without that record prompt once on the next provider or
 mirror selection. The managed launcher neither reads that record for admission
 nor treats it as an environment override. Only offline mode removes this
@@ -224,7 +224,7 @@ its smoke agent starts. An ignored delegated limit or an incompatible image
 makes setup incomplete and preserves the previous working release. Setup never
 adds privileges, changes host security policy or removes limits to proceed.
 
-Before activation, setup runs `--container-qualify` against its protected
+Before activation, setup runs `--hull-qualify` against its protected
 candidate using fixed disposable IP/IPC/TLS controls and no real credentials.
 Only a complete passing result is published atomically under the release's
 private `qualification/` directory. A failed or interrupted candidate keeps the
@@ -234,26 +234,26 @@ Existing managed installations must rerun setup to adopt the new launcher.
 On a cold machine boot or when the effective launch inputs change, managed
 restricted launches run the gate before Codex starts or consumes input. An
 eligible report is reused for matching inputs. Manually prepared installations
-can invoke `--container-qualify` alone with their explicit environment.
+can invoke `--hull-qualify` alone with their explicit environment.
 
 When host CA trust is enabled on SELinux, the confined identity probe receives
 a private, labeled, read-only copy of the selected bundle. The report binds the
 bytes read inside the probe. The temporary copy is removed after probing.
 
-The toolchain library (`adopt-sandbox-ref-14`) changes the wrapper and adds
+The toolchain library (`adopt-hull-ref-14`) changes the wrapper and adds
 `setup/toolchains.py` to the installed and qualified code, so rerun
-`--container-setup` after upgrading. Setup does not manage toolchains: the
-operator adds them with `--container-toolchain`, and every session mounts the
+`--hull-setup` after upgrading. Setup does not manage toolchains: the
+operator adds them with `--hull-toolchain`, and every session mounts the
 library read-only at `/toolchains` (see [docs/toolchains.md](toolchains.md)).
-`--container-toolchain add` pulls digest-pinned images and downloads
+`--hull-toolchain add` pulls digest-pinned images and downloads
 SHA-256-pinned archives without maintenance consent, because it runs no code
 while fetching; it never builds an image, and image builds keep requiring
-`CODEX_CONTAINER_MAINTENANCE=1`. After it selects a new release, setup reruns
+`HULL_JADE_MAINTENANCE=1`. After it selects a new release, setup reruns
 the check of each installed toolchain verified on another base image, with the
 new runtime image, and prints `Re-verifying toolchains checked on another base
 image: …` followed by one result per toolchain. A failed check does not fail
 setup; that toolchain gets no default environment until
-`--container-toolchain verify <name>` succeeds. Setup checks nothing when every
+`--hull-toolchain verify <name>` succeeds. Setup checks nothing when every
 toolchain was verified on the new base.
 
 For the provider idle-channel fix, rerun setup from the updated reviewed checkout
@@ -327,7 +327,7 @@ name. The profile is written to `launcher/engine/seccomp.json` in the release,
 and its SHA-256 is saved with the engine image ID; a changed host default
 therefore gives a new profile and a new qualification identity.
 
-`sandbox-ref-38` moved the egress transport to multiplex protocol 2 and the
+`hull-ref-38` moved the egress transport to multiplex protocol 2 and the
 guard to revision `abi3-seccomp-mux-v2`, and the runtime image now also copies
 `network/revisions.py`. After updating, rerun setup with image refresh: a
 stale runtime or proxy image, guard or qualification report fails closed
@@ -335,12 +335,12 @@ before the session starts.
 
 ### Dependency mirror profiles
 
-Manage profiles from the host with `--container-mirror list`,
-`--container-mirror add <name|profile.json>`, `--container-mirror remove <name>`
-and `--container-mirror verify [<name>]`. Verification uses the trusted HTTPS
+Manage profiles from the host with `--hull-mirror list`,
+`--hull-mirror add <name|profile.json>`, `--hull-mirror remove <name>`
+and `--hull-mirror verify [<name>]`. Verification uses the trusted HTTPS
 and address checks and reports the result for each upstream. The private library is shared across
-wrappers at `${XDG_DATA_HOME:-$HOME/.local/share}/sandbox-mirrors` on native
-Linux and standalone WSL, and at `~/.config/sandboxes/shared/mirrors/` on the
+wrappers at `${XDG_DATA_HOME:-$HOME/.local/share}/hull-mirrors` on native
+Linux and standalone WSL, and at `~/.config/hull/shared/mirrors/` on the
 macOS or Windows host with a managed Podman Machine. A catalog
 name refers to a profile under the protected release's `setup/mirror-catalog/`.
 
@@ -361,15 +361,15 @@ the verified host sandbox root. A profile contains only routing information.
 
 In a mirror-enabled session (`mirror` or `provider` mode), installed profiles
 marked as defaults are selected in name order. A project can select other
-installed profiles in `.sandbox-mirrors.json` at its workspace root. The file
+installed profiles in `.hull-mirrors.json` at its workspace root. The file
 contains a single `profiles` array. Selections from the file follow its array
 order, with matching default toolchain declarations (`registries`) appended in
 toolchain name order. The launcher keeps the first occurrence of each name,
-warns about uninstalled names requested by `.sandbox-mirrors.json`, silently
+warns about uninstalled names requested by `.hull-mirrors.json`, silently
 omits uninstalled names declared only by toolchain `registries`, and reports
 the selected revisions. Edits apply to subsequent sessions. Existing installed
 catalog toolchains can be refreshed to pick up updated `registries` and `notes`
-by rerunning `codex-container --container-toolchain add <name>`.
+by rerunning `hull-jade --hull-toolchain add <name>`.
 
 For DNF, configure a scenario repository with `baseurl` pointing to the
 active local mirror URL and `gpgcheck=1`. Set `gpgkey` to the distribution or
@@ -403,19 +403,19 @@ linked RPM prefix, then update the catalog and test DNF and signatures with
 that release. The runtime reads the pinned prefixes in the catalog.
 
 The end-to-end DNF, Molecule and signed-package checks of the mirror are
-reference-only: `sandbox-container` runs them, and its `tools/mirror-validate.sh`
+reference-only: `hull-core` runs them, and its `tools/mirror-validate.sh`
 and `tools/mirror-validate.ps1` run the mirror checks against this checkout.
 
 The catalog also ships four opt-in (`default: false`) public language profiles:
 `maven-central`, `pypi`, `npm` and `crates-io`. Add them by name with
-`codex-container --container-mirror add <name>` and verify with
-`codex-container --container-mirror verify`. Matching language toolchains in
+`hull-jade --hull-mirror add <name>` and verify with
+`hull-jade --hull-mirror verify`. Matching language toolchains in
 the catalog declare these profile names in `registries` and print mirror
 guidance when added.
 
 With an active Maven upstream (`maven-central`), the launcher sets Maven 3.9's
 `MAVEN_ARGS` to the generated settings path. To select it explicitly, pass
-`mvn --settings /opt/sandbox-egress/client/maven-settings.xml`. The settings
+`mvn --settings /opt/hull-egress/client/maven-settings.xml`. The settings
 apply to dependency and plugin repositories for the Maven invocation.
 
 For PyPI (`pypi`), use the index origin root as `base_url` and approve any
@@ -430,7 +430,7 @@ Use a lockfile generated with the active mirror settings, or a lockfile whose
 resolved URLs already point within its approved routes. Rejecting registry
 write requests is part of the mirror policy.
 
-For Cargo (`crates-io`), use `cargo --config /opt/sandbox-egress/client/cargo.toml fetch`.
+For Cargo (`crates-io`), use `cargo --config /opt/hull-egress/client/cargo.toml fetch`.
 The generated file selects the approved sparse index and replaces the default
 crates.io source. Approve the crate download prefix under `artifact_bases`.
 
@@ -473,10 +473,10 @@ small approved module index when the first prefix is a broad host or org prefix:
 
 Default paths:
 
-- Installation: `$HOME/.local/lib/codex-container` on native Linux storage.
-- Command: `$HOME/.local/bin/codex-container`.
-- Egress state: `$HOME/.local/state/codex-egress`.
-- Optional fresh isolated home: `$HOME/.local/share/codex-container/home`.
+- Installation: `$HOME/.local/lib/hull-jade` on native Linux storage.
+- Command: `$HOME/.local/bin/hull-jade`.
+- Egress state: `$HOME/.local/state/hull-jade-egress`.
+- Optional fresh isolated home: `$HOME/.local/share/hull-jade/home`.
 
 Source may be on a Windows mount; installation, private state and executable
 guard output need permission-enforcing native storage with protected ancestors.
@@ -517,10 +517,10 @@ Use the absolute completion command, or add its directory to PATH yourself:
 
 ```bash
 cd /path/to/my-project
-"$HOME/.local/bin/codex-container"
-"$HOME/.local/bin/codex-container" --container-shell
-"$HOME/.local/bin/codex-container" --container-setup
-"$HOME/.local/bin/codex-container" --container-advanced-setup
+"$HOME/.local/bin/hull-jade"
+"$HOME/.local/bin/hull-jade" --hull-shell
+"$HOME/.local/bin/hull-jade" --hull-setup
+"$HOME/.local/bin/hull-jade" --hull-advanced-setup
 ```
 
 Setup does not edit shell startup files. If the command directory is absent from
@@ -551,7 +551,7 @@ Existing dispatchers from before this path-check protocol are upgraded
 atomically by setup. Such a dispatcher can still request help/setup, but normal
 launch against the new helper fails closed until the upgrade. Run setup from the
 updated checkout to install both matching components; no image refresh is needed.
-Direct `codex-container.sh` retains its existing environment-based behavior and
+Direct `hull-jade.sh` retains its existing environment-based behavior and
 does not load a global configuration. Managed help bypasses preferences and
 Python, including when preferences are corrupt. Setup rerun uses saved choices;
 to repair invalid JSON, first review/restore the affected file or use a reviewed
@@ -561,7 +561,7 @@ Rerunning from the installed command reconfigures that installed source version.
 To install updated source, run setup from the reviewed updated checkout and
 select the same installation root. Runtime images use distinct candidate tags;
 proxy references are immutable IDs. An explicitly authorized ordinary
-`--container-build` still operates on the selected named runtime image and is
+`--hull-build` still operates on the selected named runtime image and is
 separate from setup's release transaction. Setup prepares runtime images through
 the same build-only operation, so every image carries the `build-inputs-hash`
 label that launches check; an image without a matching label is refused as
@@ -598,24 +598,24 @@ On Windows, setup runs from the checkout through the PowerShell entry, in an
 interactive window:
 
 ```powershell
-.\codex-container.ps1 --container-setup
-.\codex-container.ps1 --container-advanced-setup
+.\hull-jade.ps1 --hull-setup
+.\hull-jade.ps1 --hull-advanced-setup
 ```
 
 The entry checks `podman.exe`, `wsl.exe`, and LF endings on the required shell
 scripts. It refuses to proceed while another Podman Machine is running. It
-initializes the dedicated rootless WSL-backed `sandboxes` machine if needed and
+initializes the dedicated rootless WSL-backed `hull` machine if needed and
 starts it with Podman, with stdin detached during machine operations. Use
-`CODEX_CONTAINER_WINDOWS_MACHINE` to select another machine. The entry resolves
+`HULL_JADE_WINDOWS_MACHINE` to select another machine. The entry resolves
 the WSL distribution and Linux user for that machine. The existing
-`CODEX_CONTAINER_WSL_DISTRO` and `CODEX_CONTAINER_WSL_USER` overrides still
+`HULL_JADE_WSL_DISTRO` and `HULL_JADE_WSL_USER` overrides still
 apply. The user's runtime directory `/run/user/<uid>` must be present and
 writable in the distribution. If it was started directly with `wsl.exe`,
 terminate that distribution with `wsl --terminate <distro>` and retry.
 
-Setup runs `bash codex-container.sh --container-setup` (or
-`--container-advanced-setup`) as that user from the checkout's drive mount, for
-example `/mnt/c/Work/codex-container`. Overlapping wrapper sessions share the
+Setup runs `bash hull-jade.sh --hull-setup` (or
+`--hull-advanced-setup`) as that user from the checkout's drive mount, for
+example `/mnt/c/Work/hull-jade`. Overlapping wrapper sessions share the
 machine. The last session releases its lease and stops the machine.
 
 Setup runs through the checkout's `launcher/windows/enter.sh`. The machine runs
@@ -639,32 +639,32 @@ The Windows entry forwards its setup marker, the verified sandbox data root,
 and the captured host CA choice to the guest. The setup marker selects Windows
 command guidance. The pending authentication steps are for PowerShell too:
 
-- a postponed account login is `codex-container.ps1 login --device-auth`;
+- a postponed account login is `hull-jade.ps1 login --device-auth`;
 - the API method asks to set `$env:OPENAI_API_KEY = '...'` in PowerShell
-  before `codex-container.ps1`. The entry forwards that variable by name.
+  before `hull-jade.ps1`. The entry forwards that variable by name.
 
 Basic setup skips the optional login prompt and prints
-`codex-container.ps1 login --device-auth` when authentication is pending;
+`hull-jade.ps1 login --device-auth` when authentication is pending;
 advanced setup offers the optional device-code login directly inside the
 machine. Open its URL in a Windows browser and enter the code. By default the
 wrapper saves shared Codex credentials under
-`%USERPROFILE%\.config\sandboxes\codex-container\config`.
+`%USERPROFILE%\.config\hull\hull-jade\config`.
 
-`.\codex-container.ps1 --container-install` runs the same checks, copies
+`.\hull-jade.ps1 --hull-install` runs the same checks, copies
 the checkout's setup inputs and Windows scripts into
-`%LOCALAPPDATA%\Programs\codex-container`, adds that folder to the user
+`%LOCALAPPDATA%\Programs\hull-jade`, adds that folder to the user
 `PATH`, and then runs basic setup from that copy. Later, both
-`codex-container --container-setup` and
-`codex-container --container-advanced-setup` run from the installed copy, so
+`hull-jade --hull-setup` and
+`hull-jade --hull-advanced-setup` run from the installed copy, so
 the checkout can be deleted.
 
 Setup then works as on Linux:
 
 - the release, command, guard and qualification reports live in the guest's
-  native storage. On Windows the host root is `%USERPROFILE%\.config\sandboxes`
+  native storage. On Windows the host root is `%USERPROFILE%\.config\hull`
   and the launcher verifies its NTFS ACLs and checks for reparse points before
   admitting state paths on `drvfs`. macOS verifies caller ownership and `0700`
-  mode for `~/.config/sandboxes/` over `virtiofs`;
+  mode for `~/.config/hull/` over `virtiofs`;
 - setup finds the machine's own service at
   `/run/user/<uid>/podman/podman.sock`. Basic setup selects Codex's `provider`
   mode with account authentication; advanced setup offers every mode the
@@ -679,16 +679,16 @@ Setup then works as on Linux:
 - the images are built by the machine's engine.
 
 After a successful setup the entry says to start sessions with
-`codex-container.ps1` from a project directory. A launch looks for the
-installation at `~/.local/lib/codex-container` in the distribution. When
-setup installed it elsewhere, set `CODEX_CONTAINER_WSL_INSTALLATION` to that
+`hull-jade.ps1` from a project directory. A launch looks for the
+installation at `~/.local/lib/hull-jade` in the distribution. When
+setup installed it elsewhere, set `HULL_JADE_WSL_INSTALLATION` to that
 absolute path before running basic setup or launching. When the machine is
 recreated, rerun setup to install a new release. The verified host root retains
-`codex-container/config`, `codex-container/state`, the non-secret
-`codex-container/preferences.json`, mirror profiles and saved toolchain recipes
+`hull-jade/config`, `hull-jade/state`, the non-secret
+`hull-jade/preferences.json`, mirror profiles and saved toolchain recipes
 across recreation on macOS and Windows. Setup uses the portable preferences to
 seed defaults and offers to restore missing saved toolchains after activation.
-You can also run `codex-container --container-toolchain restore` later.
+You can also run `hull-jade --hull-toolchain restore` later.
 
 ## Readiness and authentication
 
@@ -719,7 +719,7 @@ no port is published. Login cancellation or failure leaves a ready sandbox with
 authentication pending. To log in later:
 
 ```bash
-"$HOME/.local/bin/codex-container" login --device-auth
+"$HOME/.local/bin/hull-jade" login --device-auth
 ```
 
 API setup does not collect or save an API key. Provider launches with the
@@ -727,7 +727,7 @@ API setup does not collect or save an API key. Provider launches with the
 `openai-account` profile and operator profiles never receive it. Supply that
 variable through your normal private secret mechanism when launching.
 Unrestricted sessions forward no API key unless
-`CODEX_CONTAINER_ENV_VARS=OPENAI_API_KEY` lists it.
+`HULL_JADE_ENV_VARS=OPENAI_API_KEY` lists it.
 Setup performs no paid model request. Shell/version smoke, account login and
 authenticated model-response evidence remain separate.
 
@@ -760,8 +760,8 @@ The `container-setup` requirement coverage is:
 
 | Requirement | Verification |
 | --- | --- |
-| Basic setup questions and defaults | Basic PTY tests for default budgets, CA opt-in, Codex `provider`/`account`/`CODEX_YOLO`, skipped advanced/login prompts and machine-path prompts |
-| Dedicated interactive setup invocation | PTY early-dispatch, mixed-argument/pipeline rejection and help precedence tests for both `--container-setup` and `--container-advanced-setup` |
+| Basic setup questions and defaults | Basic PTY tests for default budgets, CA opt-in, Codex `provider`/`account`/`HULL_JADE_YOLO`, skipped advanced/login prompts and machine-path prompts |
+| Dedicated interactive setup invocation | PTY early-dispatch, mixed-argument/pipeline rejection and help precedence tests for both `--hull-setup` and `--hull-advanced-setup` |
 | Workflow questionnaire with explicit defaults | Basic and advanced default/retry/conflict PTY checks; saved-choice rerun; real provider/offline/unrestricted paths |
 | Provider residual exfiltration acknowledgement | First-use persistence in `network-acknowledgements.json`, independent `provider`/`mirror` tracking, reuse across both commands and failed refresh |
 | Setup without a launch service offers only unrestricted networking | Basic missing-service stop without fallback; advanced probe order, user-manager unit tests, confirmed/declined/saved-offline questionnaires and failing-`systemctl` PTY run |
