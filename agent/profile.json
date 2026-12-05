@@ -6,6 +6,7 @@
   "env_prefix": "CODEX_CONTAINER",
   "label_namespace": "io.codex-container",
   "identifiers": ["codex", "openai"],
+  "harness": {"name": "Codex CLI", "vendor": "OpenAI"},
   "images": {
     "agent": "localhost/codex-cli",
     "proxy": "localhost/codex-egress",
