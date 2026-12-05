@@ -266,7 +266,7 @@ class SetupWrapperTests(unittest.TestCase):
         value = json.loads((current / 'setup.json').read_text())
         self.assertEqual((value['auth'], value['state_dir'], value['worktree'], value['run_timeout']),
                          ('api', str(wrapper_data / 'state'), True, '30'))
-        self.assertEqual((value['memory_limit'], value['cpu_limit'], value['pids_limit']), ('4g', '2', '512'))
+        self.assertEqual((value['memory_limit'], value['cpu_limit'], value['pids_limit']), ('6g', '4', '1024'))
         self.assertEqual((value['trust_ca'], value['ca_bundle']), (True, str(bundle)))
         saved = preferences.read_bytes()
         self.assertEqual(json.loads(saved)['auth'], 'api')
@@ -305,7 +305,7 @@ class SetupWrapperTests(unittest.TestCase):
         self.assertFalse(any(c['args'][0] in ('build', 'pull', 'tag') for c in self.calls()))
 
     def test_setup_plan_names_unenforced_budgets_without_a_question(self):
-        rlimit = ('agent process budget enforced through the process rlimit (512 tasks of the session user, '
+        rlimit = ('agent process budget enforced through the process rlimit (1024 tasks of the session user, '
                   'threads included): cgroup controller pids is not delegated')
         for controllers, kernel, notices in (
                 ('[memory pids]', None, ['agent CPU budget not enforced: cgroup controller cpu']),
@@ -318,7 +318,7 @@ class SetupWrapperTests(unittest.TestCase):
                  ['enforced agent budgets: none',
                   'agent memory budget not enforced: the rootless engine uses the cgroupfs cgroup manager',
                   'agent CPU budget not enforced: the rootless engine uses the cgroupfs cgroup manager',
-                  'agent process budget enforced through the process rlimit (512 tasks of the session user, '
+                  'agent process budget enforced through the process rlimit (1024 tasks of the session user, '
                   'threads included): the rootless engine uses the cgroupfs cgroup manager'])):
             with self.subTest(controllers=controllers, kernel=kernel):
                 env = self.env | {name('NETWORK'): 'provider', 'SETUP_TEST_MISSING': '1',
