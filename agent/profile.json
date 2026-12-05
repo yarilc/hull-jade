@@ -6,7 +6,7 @@
   "env_prefix": "HULL_JADE",
   "label_namespace": "io.hull-jade",
   "identifiers": ["hull-jade", "hull_jade", "codex", "openai"],
-  "harness": {"name": "Codex CLI", "vendor": "OpenAI"},
+  "harness": {"name": "Codex CLI", "vendor": "OpenAI, Inc."},
   "images": {
     "agent": "localhost/hull-jade",
     "proxy": "localhost/hull-jade-egress",

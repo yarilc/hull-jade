@@ -3,7 +3,7 @@
 
 *Hardened Unprivileged Landlock Launcher for Codex CLI.*
 
-> `hull-jade` is an independent project and is not affiliated with or endorsed by OpenAI. Codex CLI is named only to identify the software this launcher runs.
+> `hull-jade` is an independent project and is not affiliated with or endorsed by OpenAI, Inc. or its affiliates. Codex CLI is named only to identify the software this launcher runs.
 
 `hull-jade` runs `codex` (Codex CLI) inside a read-only, rootless Podman container with restricted networking (Landlock + seccomp), local qualification, resource budgets, a shared host toolchain library, optional dependency mirroring, and a private container engine for container-based tests.
 
