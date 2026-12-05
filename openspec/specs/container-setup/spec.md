@@ -7,7 +7,7 @@ Provide an interactive, repeatable host-side procedure that prepares a usable Co
 ## Requirements
 
 ### Requirement: Basic setup questions and defaults
-Basic setup SHALL ask for agent memory, CPU and process limits (`4g`, `2`, `512`), then whether to trust a host CA bundle (`no`) and if enabled a bundle file (`/etc/ssl/certs/ca-certificates.crt`) on first setup and reruns. When macOS or Windows dedicated machine pre-setup supplies a host-captured CA selection, basic setup SHALL apply it without re-prompting, resolving the guest's imported system bundle when enabled and verifying readability before image preparation.
+Basic setup SHALL ask for agent memory, CPU and process limits (`6g`, `4`, `1024`), then whether to trust a host CA bundle (`no`) and if enabled a bundle file (`/etc/ssl/certs/ca-certificates.crt`) on first setup and reruns. When macOS or Windows dedicated machine pre-setup supplies a host-captured CA selection, basic setup SHALL apply it without re-prompting, resolving the guest's imported system bundle when enabled and verifying readability before image preparation.
 
 #### Scenario: Effective default answers
 - **WHEN** the user accepts the basic questionnaire defaults
@@ -385,7 +385,7 @@ Both workflows SHALL validate the budget answers using the launcher's rules and 
 
 #### Scenario: First setup accepts defaults
 - **WHEN** a fresh installation uses the defaults in either workflow
-- **THEN** it records memory `4g`, CPU `2`, processes `512` and lifetime `0`
+- **THEN** it records memory `6g`, CPU `4`, processes `1024` and lifetime `0`
 - **AND** it lists them in the plan
 
 #### Scenario: Invalid answer is asked again
@@ -395,7 +395,7 @@ Both workflows SHALL validate the budget answers using the launcher's rules and 
 #### Scenario: Rerun proposes saved values
 - **WHEN** an installation has saved memory `8g` and lifetime `3600`
 - **THEN** advanced setup offers both saved values
-- **AND** basic setup offers memory `4g` and carries forward lifetime `3600` without a question
+- **AND** basic setup offers memory `6g` and carries forward lifetime `3600` without a question
 
 ### Requirement: Saved budgets govern managed launches and verification
 The managed launcher SHALL supply saved budgets and lifetime through `CODEX_CONTAINER_MEMORY_LIMIT`, `CODEX_CONTAINER_CPU_LIMIT`, `CODEX_CONTAINER_PIDS_LIMIT` and `CODEX_CONTAINER_RUN_TIMEOUT` when absent from the launch environment, while explicit variables take precedence. Setup smoke and qualification SHALL use saved values for every enforceable budget through cgroup controllers or the process rlimit fallback.

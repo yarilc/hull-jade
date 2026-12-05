@@ -106,7 +106,7 @@ Help and `docs/security.md` (linked from `README.md`) SHALL state the `/tmp`, `/
 - **THEN** they find all four mount capacities, the `noexec` policy, and that the sizes do not bound persistent storage
 
 ### Requirement: Sessions have explicit resource budgets
-Every Codex and shell container SHALL be created with a memory limit, a CPU limit and a process limit for each budget whose cgroup v2 controller (`memory`, `cpu`, `pids`) the verified rootless engine delegates. The defaults SHALL be 4 GiB memory, 2 CPUs and 512 processes. `CODEX_CONTAINER_MEMORY_LIMIT`, `CODEX_CONTAINER_CPU_LIMIT` and `CODEX_CONTAINER_PIDS_LIMIT` SHALL override them. Only an unset variable SHALL select its default; no value SHALL disable a budget, and only a missing controller SHALL leave it unenforced.
+Every Codex and shell container SHALL be created with a memory limit, a CPU limit and a process limit for each budget whose cgroup v2 controller (`memory`, `cpu`, `pids`) the verified rootless engine delegates. The defaults SHALL be 6 GiB memory, 4 CPUs and 1024 processes. `CODEX_CONTAINER_MEMORY_LIMIT`, `CODEX_CONTAINER_CPU_LIMIT` and `CODEX_CONTAINER_PIDS_LIMIT` SHALL override them. Only an unset variable SHALL select its default; no value SHALL disable a budget, and only a missing controller SHALL leave it unenforced.
 
 #### Scenario: Accepted formats
 - **WHEN** the operator sets a budget variable
@@ -114,7 +114,7 @@ Every Codex and shell container SHALL be created with a memory limit, a CPU limi
 
 #### Scenario: Default budgets
 - **WHEN** a session starts with none of the budget variables set on an engine delegating the `cpu`, `memory` and `pids` controllers
-- **THEN** the container is created with 4 GiB memory, 2 CPUs and 512 processes
+- **THEN** the container is created with 6 GiB memory, 4 CPUs and 1024 processes
 
 #### Scenario: Operator overrides budgets
 - **WHEN** the operator sets `CODEX_CONTAINER_MEMORY_LIMIT=8g`, `CODEX_CONTAINER_CPU_LIMIT=1.5` and `CODEX_CONTAINER_PIDS_LIMIT=1024` on an engine delegating all three controllers
@@ -326,7 +326,7 @@ When the verified engine does not delegate the `pids` controller and the engine 
 
 #### Scenario: Process controller missing on a per-container host
 - **WHEN** a session starts with the default budgets on an engine delegating `cpu` and `memory` but not `pids`, on a host that counts the process rlimit per container
-- **THEN** the container's first process sets a soft and hard process rlimit of 512 before the application, or the guard in restricted modes, runs
+- **THEN** the container's first process sets a soft and hard process rlimit of 1024 before the application, or the guard in restricted modes, runs
 - **AND** the container is created without a cgroup process limit and without a process rlimit requested from the engine
 - **AND** the memory and CPU limits are applied as before
 

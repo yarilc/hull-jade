@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `sandbox-container` at tag `sandbox-ref-57`
+It is copied unchanged from `sandbox-container` at tag `sandbox-ref-58`
 (`setup/`); Codex values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
@@ -23,9 +23,9 @@ default.
 
 | Question | Default |
 | --- | --- |
-| Agent memory limit | `4g` |
-| Agent CPU limit | `2` |
-| Agent process limit | `512` |
+| Agent memory limit | `6g` |
+| Agent CPU limit | `4` |
+| Agent process limit | `1024` |
 | Trust a host CA bundle? | `no` |
 | CA bundle file, if trust is enabled | `/etc/ssl/certs/ca-certificates.crt` |
 
@@ -57,7 +57,7 @@ worktree scope, agent budgets and session lifetime, host CA trust,
 installation/command/egress paths, Podman endpoint, refresh/apply confirmation
 and optional account login. Fresh advanced setup defaults to `provider` with
 account authentication, shared state, ordinary Codex approvals, current
-workspace only, budgets `4g`/`2`/`512`, lifetime `0` and CA trust off; reruns
+workspace only, budgets `6g`/`4`/`1024`, lifetime `0` and CA trust off; reruns
 propose the saved choices, including a previously selected `offline` or `mirror`
 mode. On Windows and macOS, advanced path prompts identify paths inside the
 Linux machine.
@@ -211,7 +211,7 @@ launch name it, and setup continues without asking. Without `pids`, the process
 budget falls back to a per-session process rlimit at the saved value, set by
 the session's first process, when the engine kernel
 (`podman info --format '{{.Host.Kernel}}'`) is Linux 5.14 or later. The plan then prints
-`agent process budget enforced through the process rlimit (512 tasks of the session user, threads included)`,
+`agent process budget enforced through the process rlimit (1024 tasks of the session user, threads included)`,
 and the smoke compares the effective `Max processes` with the saved budget. On
 older or unrecognized kernels the plan line names the reason the fallback was
 not applied. Enforced budgets are still verified exactly, unenforced ones must
