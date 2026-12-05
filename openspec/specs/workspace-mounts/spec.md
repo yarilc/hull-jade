@@ -8,7 +8,7 @@ Define how the wrapper exposes host workspace files to Codex and child container
 
 ### Requirement: Workspace-only access by default
 
-Without `--container-git-worktree`, the wrapper SHALL bind mount the physical launch directory read/write at its identical absolute path as the workspace mount.
+Without `--hull-git-worktree`, the wrapper SHALL bind mount the physical launch directory read/write at its identical absolute path as the workspace mount.
 
 #### Scenario: Existing invocation
 - **WHEN** the wrapper starts from `/projects/repo/main` without the flag
@@ -17,7 +17,7 @@ Without `--container-git-worktree`, the wrapper SHALL bind mount the physical la
 
 ### Requirement: Explicit parent-directory workspace mount
 
-With `--container-git-worktree`, the wrapper SHALL replace the workspace mount with a read/write bind mount of the immediate parent of the physical launch directory at its identical absolute path. It SHALL select that parent without requiring a Git repository or searching for a Git or worktree root.
+With `--hull-git-worktree`, the wrapper SHALL replace the workspace mount with a read/write bind mount of the immediate parent of the physical launch directory at its identical absolute path. It SHALL select that parent without requiring a Git repository or searching for a Git or worktree root.
 
 #### Scenario: Sibling worktrees and shared metadata
 - **WHEN** the wrapper starts from `/projects/repo/main` with the flag
@@ -50,7 +50,7 @@ The wrapper SHALL retain the physical launch directory as its container working 
 - **AND** container naming uses the existing `main-<index>` scheme
 
 #### Scenario: Shell session with parent mount
-- **WHEN** the wrapper starts from `/projects/repo/main` with `--container-shell --container-git-worktree`
+- **WHEN** the wrapper starts from `/projects/repo/main` with `--hull-shell --hull-git-worktree`
 - **THEN** Bash starts in `/projects/repo/main` with `/projects/repo` mounted at its host path
 
 #### Scenario: Child container bind mount
@@ -64,14 +64,14 @@ The wrapper SHALL retain the physical launch directory as its container working 
 
 ### Requirement: Wrapper argument compatibility
 
-The wrapper SHALL consume `--container-git-worktree` as a boolean option, preserve all other Codex arguments in order with their boundaries intact, and allow the flag alongside existing container options. Repeating the flag SHALL have the same effect as supplying it once.
+The wrapper SHALL consume `--hull-git-worktree` as a boolean option, preserve all other Codex arguments in order with their boundaries intact, and allow the flag alongside existing container options. Repeating the flag SHALL have the same effect as supplying it once.
 
 #### Scenario: Forward arguments and preserve spaces
-- **WHEN** the wrapper receives `--container-git-worktree exec "inspect this worktree"`
+- **WHEN** the wrapper receives `--hull-git-worktree exec "inspect this worktree"`
 - **THEN** Codex receives `exec` and `inspect this worktree` as two arguments, without the wrapper flag
 
 #### Scenario: Build and repeated flag
-- **WHEN** the wrapper receives `--container-build --container-git-worktree --container-git-worktree`
+- **WHEN** the wrapper receives `--hull-build --hull-git-worktree --hull-git-worktree`
 - **THEN** it retains the existing image build behavior and selects the immediate parent once
 
 ### Requirement: Document mount scope and limitations
@@ -79,12 +79,12 @@ The wrapper SHALL consume `--container-git-worktree` as a boolean option, preser
 Wrapper help SHALL explain the flag's parent mount and preserved working directory. `README.md` SHALL show concise worktree invocation, and the linked `docs/security.md` guide SHALL include Codex and shell examples from a worktree root, describe direct-parent selection without Git root discovery, and explain that the parent and all its contents become writable while Git metadata outside that parent is not exposed by the flag.
 
 #### Scenario: Review help and worktree guidance
-- **WHEN** a user reads `--container-help`, `README.md` and `docs/security.md`
+- **WHEN** a user reads `--hull-help`, `README.md` and `docs/security.md`
 - **THEN** the flag and its mount behavior are documented
 - **AND** `docs/security.md` explains nested-directory behavior and that sensitive parents such as the home directory are refused
 
 ### Requirement: Sensitive workspace roots are refused
-The wrapper SHALL refuse to mount a sensitive directory as the writable workspace. It SHALL compare the physical mount source, after `--container-git-worktree` parent selection, against `/`, the caller's physical home, fixed system directories, single-letter WSL drive roots under `/mnt` and, case-insensitively, the Windows system and profile folders on those drives. Refusal SHALL precede engine queries, state creation and image operations. Descendants of refused directories SHALL remain allowed, except folders inside a Windows profile's `AppData`.
+The wrapper SHALL refuse to mount a sensitive directory as the writable workspace. It SHALL compare the physical mount source, after `--hull-git-worktree` parent selection, against `/`, the caller's physical home, fixed system directories, single-letter WSL drive roots under `/mnt` and, case-insensitively, the Windows system and profile folders on those drives. Refusal SHALL precede engine queries, state creation and image operations. Descendants of refused directories SHALL remain allowed, except folders inside a Windows profile's `AppData`.
 
 #### Scenario: Refused system directories
 - **WHEN** the physical mount source is `/`, `/home`, `/root`, `/etc`, `/usr`, `/var`, `/bin`, `/sbin`, `/lib`, `/lib64`, `/boot`, `/opt`, `/srv`, `/mnt`, `/media`, `/proc`, `/sys`, `/dev`, `/run` or `/tmp`
@@ -96,7 +96,7 @@ The wrapper SHALL refuse to mount a sensitive directory as the writable workspac
 - **AND** no engine query, state directory or image operation occurs
 
 #### Scenario: Worktree parent is sensitive
-- **WHEN** the caller launches with `--container-git-worktree` from a directory whose immediate parent is their physical home
+- **WHEN** the caller launches with `--hull-git-worktree` from a directory whose immediate parent is their physical home
 - **THEN** the wrapper refuses the parent mount
 
 #### Scenario: Symlinked path resolves to a sensitive root
@@ -121,17 +121,17 @@ The wrapper SHALL refuse to mount a sensitive directory as the writable workspac
 
 #### Scenario: Project below a Windows profile
 - **WHEN** the caller launches from `/mnt/c/Users/me/projects/app` or `/mnt/c/Users/me/Documents/GitHub/app`
-- **THEN** the workspace mount proceeds, while `--container-git-worktree` from `/mnt/c/Users/me/app` is refused because the parent is the profile
+- **THEN** the workspace mount proceeds, while `--hull-git-worktree` from `/mnt/c/Users/me/app` is refused because the parent is the profile
 
 #### Scenario: Folders where Windows runs user code
 - **WHEN** the caller launches from `/mnt/c/Users/me/Documents`, which holds the PowerShell profile and modules, or from `/mnt/c/Users/me/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup`
 - **THEN** the wrapper refuses it, because code written there would run on Windows outside the sandbox
 
 ### Requirement: Explicit unsafe workspace override
-`CODEX_CONTAINER_ALLOW_UNSAFE_WORKSPACE=1` SHALL be the only value that permits a refused workspace. When it is used, the wrapper SHALL print a stderr warning naming the exposed path before continuing. Any other value SHALL leave the refusal in force. The override SHALL NOT relax any other mount, state or engine check.
+`HULL_JADE_ALLOW_UNSAFE_WORKSPACE=1` SHALL be the only value that permits a refused workspace. When it is used, the wrapper SHALL print a stderr warning naming the exposed path before continuing. Any other value SHALL leave the refusal in force. The override SHALL NOT relax any other mount, state or engine check.
 
 #### Scenario: Exact override
-- **WHEN** the caller sets `CODEX_CONTAINER_ALLOW_UNSAFE_WORKSPACE=1` and launches from a refused directory
+- **WHEN** the caller sets `HULL_JADE_ALLOW_UNSAFE_WORKSPACE=1` and launches from a refused directory
 - **THEN** the wrapper warns that the sensitive directory is explicitly exposed read/write and continues startup
 
 #### Scenario: Non-exact override

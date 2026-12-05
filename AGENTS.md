@@ -2,17 +2,17 @@
 
 ## Project Structure & Module Organization
 
-- `codex-container.sh` is the thin entry script, identical in every wrapper:
+- `hull-jade.sh` is the thin entry script, identical in every wrapper:
   it sources the shared launcher core `launcher/core.sh` with Codex's agent
-  part `agent/launcher.sh` (profile values and four hooks: the `CODEX_YOLO`
+  part `agent/launcher.sh` (profile values and four hooks: the `HULL_JADE_YOLO`
   help, the `--yolo` approval bypass, the protected Codex arguments and the
   build input `network/revisions.py`, which the core's fixed list omits). The
   core owns argument parsing, mounts, user mapping, Podman checks and the
-  session lifecycle; `docs/launcher-contract.md` in `sandbox-container` is its
+  session lifecycle; `docs/launcher-contract.md` in `hull-core` is its
   contract.
-- `codex-container.ps1` is the thin Windows entry, identical in every
+- `hull-jade.ps1` is the thin Windows entry, identical in every
   wrapper: it runs `launcher/windows/core.ps1`, which uses
-  `launcher/windows/machine.ps1` to manage the dedicated `sandboxes` Podman
+  `launcher/windows/machine.ps1` to manage the dedicated `hull` Podman
   Machine and starts the managed installation in its WSL distribution through
   `launcher/windows/bootstrap.sh`, and runs sessions and setup in the machine's
   systemd namespaces through `launcher/windows/enter.sh`. Windows supports
@@ -20,22 +20,22 @@
   there as on Linux. See `docs/windows.md`.
 - The Bash entry dispatches macOS to `launcher/macos/entry.py`. The shared
   `launcher/macos/machine.py` manages the dedicated rootless Apple Silicon
-  `sandboxes` Podman Machine. `launcher/macos/guest.py` stages setup inputs
+  `hull` Podman Machine. `launcher/macos/guest.py` stages setup inputs
   and enters the protected release under the machine's session lease. After a
   completed setup the entry installs a private copy of the setup inputs in
-  `~/.local/lib/codex-container` on the Mac and the managed command
-  `~/.local/bin/codex-container`, and prints the `~/.zshrc` `PATH` line
+  `~/.local/lib/hull-jade` on the Mac and the managed command
+  `~/.local/bin/hull-jade`, and prints the `~/.zshrc` `PATH` line
   without editing it. The Mac launcher and its installed copy, the command,
   connection state and private guest files must stay outside the effective
   writable project scope. Both desktop entries detach stdin for Podman
   Machine operations, capture host CA trust before boot, and pass the choice
   to guest setup. Configuration and isolated state persist in
-  `~/.config/sandboxes/codex-container/{config,state}` on the host. The host
+  `~/.config/hull/hull-jade/{config,state}` on the host. The host
   sandbox root also holds portable `preferences.json`, shared mirror
   profiles, and toolchain recipes for machine recovery.
 - `Containerfile` defines the Codex runtime image and bundled tools.
 - `README.md` and `docs/{linux,macos,windows,toolchains,mirrors,security}.md`
-  are rendered from `sandbox-container`'s templates with `agent/profile.json`
+  are rendered from `hull-core`'s templates with `agent/profile.json`
   and `agent/readme-notes.md` (`tools/render_docs.py` there, run by
   `tools/propagate.py --apply`). Put Codex-specific text in
   `agent/readme-notes.md`; edits to the rendered files are overwritten at the
@@ -69,11 +69,11 @@
 `test_network_feasibility.py`, `test_engine.py`, `test_toolchains.py`,
 `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_mirror_profiles.py`,
 `test_dependency_mirror.py`, `test_macos_launcher.py`, `guard_terminal_probe.py` and their fixtures) are copied unchanged from
-`sandbox-container` at tag `sandbox-ref-58`. Never edit them here and never add an
-agent identifier (`codex`, `openai`) to them: fix a defect in `sandbox-container`
+`hull-core` at tag `hull-ref-1`. Never edit them here and never add an
+agent identifier (`codex`, `openai`) to them: fix a defect in `hull-core`
 first, then copy the files again and update the manifest in
 `tests/test_reference_copy.py`. Codex values come only from `agent/`, the
-entry scripts (`codex-container.sh`, and `codex-container.ps1`, the same text
+entry scripts (`hull-jade.sh`, and `hull-jade.ps1`, the same text
 in every wrapper under the wrapper's name), `Containerfile`, `.containerignore` and the per-agent tests
 (`test_wrapper.py` for Codex's agent part only, `test_setup_wrapper.py`, `test_runtime.py`, `test_network_runtime.py`,
 `network_tls_fixture.py`, `test_setup_runtime.py`, `test_image_pins.py`,
@@ -88,28 +88,28 @@ re-implements the restricted lifecycle inline.
 Run from the repository root:
 
 ```bash
-bash ./codex-container.sh --container-setup          # Basic guided setup and managed launcher
-bash ./codex-container.sh --container-advanced-setup # Full setup questionnaire and options
-export CODEX_CONTAINER_NETWORK=unrestricted   # direct launches: offline/mirror/provider/unrestricted
-CODEX_CONTAINER_MAINTENANCE=1 ./codex-container.sh --container-build  # Build only, then exit
-./codex-container.sh                    # Start in the current workspace
-./codex-container.sh --container-shell # Open Bash in the runtime image
-./codex-container.sh --container-help  # Show wrapper options
-CODEX_CONTAINER_NETWORK=offline ./codex-container.sh --container-qualify  # Restricted gate
-bash -n codex-container.sh launcher/core.sh agent/launcher.sh  # Check Bash syntax
+bash ./hull-jade.sh --hull-setup          # Basic guided setup and managed launcher
+bash ./hull-jade.sh --hull-advanced-setup # Full setup questionnaire and options
+export HULL_JADE_NETWORK=unrestricted   # direct launches: offline/mirror/provider/unrestricted
+HULL_JADE_MAINTENANCE=1 ./hull-jade.sh --hull-build  # Build only, then exit
+./hull-jade.sh                    # Start in the current workspace
+./hull-jade.sh --hull-shell # Open Bash in the runtime image
+./hull-jade.sh --hull-help  # Show wrapper options
+HULL_JADE_NETWORK=offline ./hull-jade.sh --hull-qualify  # Restricted gate
+bash -n hull-jade.sh launcher/core.sh agent/launcher.sh  # Check Bash syntax
 git diff --check                       # Check whitespace
 openspec validate --specs --strict      # Validate main specifications
-bash ../sandbox-container/tools/shellcheck.sh .   # ShellCheck at warning level
-bash ../sandbox-container/tools/powershell.sh .   # PSScriptAnalyzer and shim tests
+bash ../hull-core/tools/shellcheck.sh .   # ShellCheck at warning level
+bash ../hull-core/tools/powershell.sh .   # PSScriptAnalyzer and shim tests
 ```
 
 Every tracked `*.sh` file, the shared `launcher/core.sh` and launcher fixtures
-included, passes `tools/shellcheck.sh` of `sandbox-container` (pinned
+included, passes `tools/shellcheck.sh` of `hull-core` (pinned
 ShellCheck, warning level). Codex's agent part `agent/launcher.sh` starts with
 `# shellcheck shell=bash disable=SC2034,SC2154`, because the core reads its data
 and defines the state its hooks read.
 
-Every tracked `*.ps1` file passes `tools/powershell.sh` of `sandbox-container`
+Every tracked `*.ps1` file passes `tools/powershell.sh` of `hull-core`
 (pinned PSScriptAnalyzer, warning level), which also runs the shared shim tests
 `tests/windows/shim_tests.ps1` against a fake `wsl.exe`. The thin entry and the
 shim stay ASCII and run on Windows PowerShell 5.1 and PowerShell 7; Windows
@@ -123,8 +123,8 @@ connections verify that launch service, which never reaches the session; named,
 TCP/SSH, implicit remote, and unverifiable contexts are rejected. All absolute
 bind sources must refer to the same host; forwarded cross-host sockets are
 unsupported. Host Podman delegation was removed: an exact
-`CODEX_CONTAINER_PODMAN=1` stops every launch with migration guidance before
-any engine query, and `CODEX_CONTAINER_PODMAN_SOCKET` is ignored.
+`HULL_JADE_PODMAN=1` stops every launch with migration guidance before
+any engine query, and `HULL_JADE_PODMAN_SOCKET` is ignored.
 Container-based tests use the session container engine instead: a private
 rootless engine started with the session when the toolchain library holds image
 toolchains (`launcher/engine/`, the `session-container-engine` capability).
@@ -134,28 +134,28 @@ has no `CONTAINER_HOST`.
 Both Codex and shell modes use a read-only image root with writable workspace,
 persistent `CODEX_HOME`, and ephemeral `/tmp`, `/var/tmp`, `/run`, and home.
 `CODEX_HOME` defaults to the caller's shared `~/.codex` on native Linux and to
-the host-backed `codex-container/config` directory on desktop Podman Machines.
+the host-backed `hull-jade/config` directory on desktop Podman Machines.
 Isolated state is explicit opt-in. Before image
 operations, missing state is created privately with a scoped umask, and its
 resolved directory must be caller-owned, accessible, and deny group/other
 permissions. Reject invalid state without automatic chmod/chown; suggest an
 explicit correction or private native Linux storage when Unix modes are ignored.
 State checks do not audit ancestors, ACLs, or every existing file.
-Use `--container-git-worktree` from a worktree root to expose its immediate
+Use `--hull-git-worktree` from a worktree root to expose its immediate
 physical parent while preserving the starting directory.
 
 The launcher behavior (launch engine verification, YOLO parsing, naming, signals,
 creation recovery, cleanup, TTY handling, temporary storage, environment and
 image freshness) lives in the shared core and is tested once by
-`tests/test_launcher.py`; change it in `sandbox-container`, never here. In
+`tests/test_launcher.py`; change it in `hull-core`, never here. In
 short: a signal starts shutdown at once within one 20-second deadline,
 `/tmp`, `/var/tmp`, `/run` and the shared-state home are `noexec` tmpfs mounts
 (512/512/32/512 MiB), images carry a `build-inputs-hash` label and a stale image
-is refused, and `--container-build` without Codex arguments builds and exits.
+is refused, and `--hull-build` without Codex arguments builds and exits.
 Codex declares no executable temporary storage.
 
 Setup is the first step for new users. An unset or empty
-`CODEX_CONTAINER_NETWORK` selects `provider`, Codex's default; without a
+`HULL_JADE_NETWORK` selects `provider`, Codex's default; without a
 protected installation or the saved provider settings (profile, policy, runtime
 directory, proxy image) the launch stops with `setup required:` guidance before
 engine queries or state creation, and explicit empty overrides never restore a
@@ -163,18 +163,18 @@ saved mode. Restricted Codex launches add a protected
 `--no-daemon -c sandbox_mode="danger-full-access"` because Codex's own sandbox cannot start
 under the guard; never weaken the guard to make it work. Every image build,
 including the automatic build of a missing image, requires the exact
-`CODEX_CONTAINER_MAINTENANCE=1`. `offline`, `mirror` and `provider` require host
+`HULL_JADE_MAINTENANCE=1`. `offline`, `mirror` and `provider` require host
 Python 3, a same-host Unix rootless
 Netavark service with Podman >= 4.9, Landlock ABI >= 3, a protected
 installation with the guard in `network/bin`, and a current qualification
 report. Managed launches run the gate when the current identity needs new
-evidence. Direct manual launches use `--container-qualify` to create the
+evidence. Direct manual launches use `--hull-qualify` to create the
 required report. Restricted sessions run the image by its immutable ID and
 never fall back to unrestricted networking. Provider sessions add protected `-c` overrides for
 optional traffic before the user's arguments and forward `OPENAI_API_KEY` only
-for the `openai-api` and `openai-api-docs` profiles of the default policy. `CODEX_CONTAINER_STATE_DIR` selects an
-isolated `/codex-home` and conflicts with a nonempty `CODEX_HOME`; host CA
-trust is opt-in and mounts one bundle read-only at `/codex-home/ca/bundle.pem`.
+for the `openai-api` and `openai-api-docs` profiles of the default policy. `HULL_JADE_STATE_DIR` selects an
+isolated `/hull-home` and conflicts with a nonempty `CODEX_HOME`; host CA
+trust is opt-in and mounts one bundle read-only at `/hull-home/ca/bundle.pem`.
 On SELinux the qualification identity probe reads the bundle from a private,
 labeled, read-only copy that is removed after probing.
 
@@ -202,7 +202,7 @@ session, a native Linux host, a Windows host, nor a real installation.
   environment, is recorded in `docs/validation.md` as unavailable in the
   session, with its reason. It moves to the follow-up and does not block
   closure. A failure caused by the change is fixed in the change.
-- **Choosing the checks:** in `sandbox-container`, a change runs what
+- **Choosing the checks:** in `hull-core`, a change runs what
   `python3 -I tools/select-tests.py` prints for its files, and its record
   keeps that output with its `map sha256`. A wrapper adoption runs the
   checklist that `tools/propagate.py` prints for it, which covers only the
@@ -217,7 +217,7 @@ session, a native Linux host, a Windows host, nor a real installation.
   the record names both results. An agent without subagents runs the checks
   itself, in parallel processes where the tools allow.
 - **Test storage in a session:** `$HOME`, `/tmp` and `/var/tmp` are `noexec`
-  there. Point `SANDBOX_TEST_TMPDIR` at a new directory on the workspace
+  there. Point `HULL_TEST_TMPDIR` at a new directory on the workspace
   mount, and remove it afterwards, or tests with stubs fail for the
   session's reasons.
 - **After closure:** runs on other environments are follow-up verification:
@@ -237,7 +237,7 @@ only `AGENTS.md`.
 ## Testing Guidelines
 
 An adoption of a reference tag runs the checklist that `tools/propagate.py`
-of `sandbox-container` prints for it: the host unit tests of the reference
+of `hull-core` prints for it: the host unit tests of the reference
 copy, the alignment and the agent profile, and the runner modes that exercise
 Codex's own image, profile and tests. The shared tests that use only the
 fixture profiles are not rerun here; the SHA-256 pin and the reference's record
@@ -261,7 +261,7 @@ the default mode `tests/test_runtime.py`, and `--network-policy`, `--mux`,
 `--network-feasibility`, `--qualification`, `--guard`, `--network`, `--setup`
 (shared `test_setup.py`) and `--setup-runtime` the real rootless acceptance
 modes. `--guard` and `--network` need the toolchain image
-`localhost/codex-guard-toolchain:development`; see `network/README.md`. Real
+`localhost/hull-jade-guard-toolchain:development`; see `network/README.md`. Real
 runtime checks require opt-in via `CODEX_RUNTIME_TESTS=1`, a built image, a
 same-host rootless service, and private host-visible `CODEX_TEST_ROOT`, or use
 `bash tests/run-runtime.sh` for disposable native Linux volume storage. Use a
@@ -269,7 +269,7 @@ pseudo-terminal for interactive checks and pipes/files for nonterminal checks.
 Cover concurrent reservation, signals, owned cleanup, and exit 125. Record results and
 limitations in `docs/validation.md`; do not treat skipped or synthetic tests
 as real engine verification, and do not use actual Codex credentials in tests.
-The session engine cases need `localhost/codex-cli-engine:latest` and the
+The session engine cases need `localhost/hull-jade-engine:latest` and the
 pinned alpine sample image in the runner's engine; they skip, asking to prepare
 an image, without them.
 Where no terminal attaches to a `--read-only` container through the runner's
@@ -310,11 +310,11 @@ credentials or add `--privileged`. Preserve absolute workspace paths for child
 bind mounts. Parent mounting is opt-in and exposes all contents read/write;
 sensitive roots (`/`, system directories, `/tmp`, the physical home,
 `/mnt/<letter>` and the Windows system and profile folders on those drives)
-are refused unless exactly `CODEX_CONTAINER_ALLOW_UNSAFE_WORKSPACE=1`.
+are refused unless exactly `HULL_JADE_ALLOW_UNSAFE_WORKSPACE=1`.
 Do not broaden mounts beyond that documented behavior. Every session drops all
 capabilities, sets no-new-privileges and has validated, inspected memory, CPU
-and process budgets (`CODEX_CONTAINER_MEMORY_LIMIT`/`CPU_LIMIT`/`PIDS_LIMIT`,
-defaults 4g/2/512) plus an optional `CODEX_CONTAINER_RUN_TIMEOUT`; never add
+and process budgets (`HULL_JADE_MEMORY_LIMIT`/`CPU_LIMIT`/`PIDS_LIMIT`,
+defaults 4g/2/512) plus an optional `HULL_JADE_RUN_TIMEOUT`; never add
 capabilities back or weaken a budget the engine can enforce to fix a tool. A
 budget whose cgroup v2 controller the rootless engine does not delegate
 (`Host.CgroupControllers`) is omitted, announced and bound into the

@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "name": "codex-container",
+  "name": "hull-jade",
   "display_name": "Codex",
-  "wrapper": "codex-container.sh",
-  "env_prefix": "CODEX_CONTAINER",
-  "label_namespace": "io.codex-container",
-  "identifiers": ["codex", "openai"],
+  "wrapper": "hull-jade.sh",
+  "env_prefix": "HULL_JADE",
+  "label_namespace": "io.hull-jade",
+  "identifiers": ["hull-jade", "hull_jade", "codex", "openai"],
   "harness": {"name": "Codex CLI", "vendor": "OpenAI"},
   "images": {
-    "agent": "localhost/codex-cli",
-    "proxy": "localhost/codex-egress",
-    "toolchain": "localhost/codex-guard-toolchain"
+    "agent": "localhost/hull-jade",
+    "proxy": "localhost/hull-jade-egress",
+    "toolchain": "localhost/hull-jade-guard-toolchain"
   },
   "install": {
-    "state_name": "codex-egress"
+    "state_name": "hull-jade-egress"
   },
   "native": {
-    "home": "/codex-home",
+    "home": "/hull-home",
     "command": "codex",
     "config_dir_env": "CODEX_HOME",
-    "approval_bypass_env": "CODEX_YOLO",
+    "approval_bypass_env": "HULL_JADE_YOLO",
     "config_home": ".codex",
     "shared_dirs": [],
     "protected_env": ["CODEX_", "OPENAI_"]

@@ -1,7 +1,11 @@
-<!-- Generated from sandbox-container docs/templates/README.md.tmpl. Put wrapper-specific notes in agent/readme-notes.md. -->
-# Codex in Podman
+<!-- Generated from hull-core docs/templates/README.md.tmpl. Put wrapper-specific notes in agent/readme-notes.md. -->
+# hull-jade
 
-`codex-container` runs `codex` (Codex) inside a read-only, rootless Podman container with restricted networking (Landlock + seccomp), local qualification, resource budgets, a shared host toolchain library, optional dependency mirroring, and a private container engine for container-based tests.
+*Hardened Unprivileged Landlock Launcher for Codex CLI.*
+
+> `hull-jade` is an independent project and is not affiliated with or endorsed by OpenAI. Codex CLI is named only to identify the software this launcher runs.
+
+`hull-jade` runs `codex` (Codex CLI) inside a read-only, rootless Podman container with restricted networking (Landlock + seccomp), local qualification, resource budgets, a shared host toolchain library, optional dependency mirroring, and a private container engine for container-based tests.
 
 ## Quick Start
 
@@ -16,17 +20,17 @@ Prerequisites: rootless Podman, Python 3.9+, Bash, and GNU coreutils (see [docs/
 export PATH="$HOME/.local/bin:$PATH"
 
 # Run guided setup once from the checkout
-cd /path/to/codex-container
-./codex-container.sh --container-setup
+cd /path/to/hull-jade
+./hull-jade.sh --hull-setup
 
 # Start a session from any project directory
 cd /path/to/my-project
-codex-container
+hull-jade
 ```
 
 ### macOS (Apple Silicon)
 
-Install Podman via **Homebrew** rather than the desktop/app installer and ensure `~/.local/bin` is on your `PATH`. Stop `podman-machine-default` if it is running; `--container-setup` automatically initializes and manages a dedicated rootless `sandboxes` Podman Machine (4 CPUs, 8 GiB memory, 100 GiB disk, `/Users` and `/Volumes` mounted) and persists wrapper state, shared directories, mirror profiles, preferences, and toolchain recipes on the Mac under `~/.config/sandboxes/` (see [docs/macos.md](docs/macos.md)):
+Install Podman via **Homebrew** rather than the desktop/app installer and ensure `~/.local/bin` is on your `PATH`. Stop `podman-machine-default` if it is running; `--hull-setup` automatically initializes and manages a dedicated rootless `hull` Podman Machine (4 CPUs, 8 GiB memory, 100 GiB disk, `/Users` and `/Volumes` mounted) and persists wrapper state, shared directories, mirror profiles, preferences, and toolchain recipes on the Mac under `~/.config/hull/` (see [docs/macos.md](docs/macos.md)):
 
 ```bash
 brew update && brew install podman
@@ -35,12 +39,12 @@ brew update && brew install podman
 export PATH="$HOME/.local/bin:$PATH"
 
 # Run guided setup once from a shared checkout on the Mac
-cd /path/to/codex-container
-./codex-container.sh --container-setup
+cd /path/to/hull-jade
+./hull-jade.sh --hull-setup
 
 # Start a session from any shared project directory (starts/stops the machine automatically)
 cd /path/to/my-project
-codex-container
+hull-jade
 ```
 
 Both setup modes ask for the Podman Machine's CPU count and memory. To change
@@ -49,34 +53,34 @@ and rerun setup. Removing the machine deletes its guest-resident data.
 
 ### Windows (PowerShell 5.1 / 7)
 
-Prerequisites: `podman.exe` (Podman 6.0+ recommended for host CA import), WSL, and PowerShell script execution enabled (`RemoteSigned`). Stop `podman-machine-default` if it is running; `--container-install` initializes and manages the shared dedicated `sandboxes` Podman Machine automatically and persists wrapper state, shared directories, mirror profiles, preferences, and toolchain recipes on Windows under `%USERPROFILE%\.config\sandboxes\` with user-only NTFS permissions (see [docs/windows.md](docs/windows.md)):
+Prerequisites: `podman.exe` (Podman 6.0+ recommended for host CA import), WSL, and PowerShell script execution enabled (`RemoteSigned`). Stop `podman-machine-default` if it is running; `--hull-install` initializes and manages the shared dedicated `hull` Podman Machine automatically and persists wrapper state, shared directories, mirror profiles, preferences, and toolchain recipes on Windows under `%USERPROFILE%\.config\hull\` with user-only NTFS permissions (see [docs/windows.md](docs/windows.md)):
 
 ```powershell
-# Install the managed command into %LOCALAPPDATA%\Programs\codex-container and run setup
-cd C:\Work\codex-container
-.\codex-container.ps1 --container-install
+# Install the managed command into %LOCALAPPDATA%\Programs\hull-jade and run setup
+cd C:\Work\hull-jade
+.\hull-jade.ps1 --hull-install
 
 # Open a new PowerShell window, then start a session from any project folder
 cd C:\Work\my-project
-codex-container
+hull-jade
 ```
 
 ## Everyday Usage
 
 | Task | Command |
 | --- | --- |
-| Start an interactive session in the current project | `codex-container` |
-| Run a command in the container shell | `codex-container --container-shell -c 'git status'` |
-| Work inside a Git worktree (mounts parent directory) | `codex-container --container-git-worktree` |
-| Add or list host toolchains | `codex-container --container-toolchain add <recipe.json>` / `list` |
-| Add or list dependency mirror profiles | `codex-container --container-mirror add <profile.json>` / `list` |
-| Run basic setup or refresh after an update | `codex-container --container-setup` (Windows: `.\codex-container.ps1 --container-install`) |
-| Choose networking, paths and other setup options | `codex-container --container-advanced-setup` |
-| Show all options and environment variables | `codex-container --container-help` |
+| Start an interactive session in the current project | `hull-jade` |
+| Run a command in the container shell | `hull-jade --hull-shell -c 'git status'` |
+| Work inside a Git worktree (mounts parent directory) | `hull-jade --hull-git-worktree` |
+| Add or list host toolchains | `hull-jade --hull-toolchain add <recipe.json>` / `list` |
+| Add or list dependency mirror profiles | `hull-jade --hull-mirror add <profile.json>` / `list` |
+| Run basic setup or refresh after an update | `hull-jade --hull-setup` (Windows: `.\hull-jade.ps1 --hull-install`) |
+| Choose networking, paths and other setup options | `hull-jade --hull-advanced-setup` |
+| Show all options and environment variables | `hull-jade --hull-help` |
 
 ## Network Modes
 
-| `CODEX_CONTAINER_NETWORK` | Behavior |
+| `HULL_JADE_NETWORK` | Behavior |
 | --- | --- |
 | `provider` *(setup default)* | Restricted CONNECT proxy to the selected auth profile hosts + optional `/mirror/` |
 | `offline` | No external network (`--network=none` + Landlock/seccomp guard); loopback only |
@@ -89,7 +93,7 @@ Restricted modes never fall back to `unrestricted` automatically.
 
 | Method | How to authenticate | Allowed hosts |
 | --- | --- | --- |
-| `account` | `codex-container login --device-auth` | `auth.openai.com`, `chatgpt.com`, `developers.openai.com` |
+| `account` | `hull-jade login --device-auth` | `auth.openai.com`, `chatgpt.com`, `developers.openai.com` |
 | `api` | export `OPENAI_API_KEY` (Windows: `$env:OPENAI_API_KEY`) | `api.openai.com` |
 
 > **Provider mode limit (residual exfiltration):** destination and TLS SNI binding cannot distinguish your credentials from attacker-supplied ones, so any allowed host listed above can receive workspace data sent with a foreign API key or account. Neither this disclosure nor reducing allowed hosts removes that channel; only `offline` mode starts without any external channel.
@@ -99,11 +103,11 @@ Restricted modes never fall back to `unrestricted` automatically.
 ### Running Codex
 
 Arguments the wrapper does not own are forwarded to `codex` unchanged, so
-`codex-container exec --full-auto` and `codex-container resume --last` keep
-their meaning. `codex-container --container-shell -c 'make test'` runs Bash
+`hull-jade exec --full-auto` and `hull-jade resume --last` keep
+their meaning. `hull-jade --hull-shell -c 'make test'` runs Bash
 instead of Codex. A shell alias can stand in for the CLI:
-`alias codex=codex-container`. OpenSpec is installed in the image: run
-`openspec init` once per workspace from `--container-shell`, then invoke the
+`alias codex=hull-jade`. OpenSpec is installed in the image: run
+`openspec init` once per workspace from `--hull-shell`, then invoke the
 project's OpenSpec skills from Codex as `$openspec-*`.
 
 ### Provider profiles and Codex's own traffic
@@ -118,23 +122,23 @@ project's OpenSpec skills from Codex as `$openspec-*`.
   for a Codex session that also needs dependencies.
 - A host `OPENAI_API_KEY` is forwarded by name only with `openai-api` or
   `openai-api-docs`, never with `openai-account`. Offline and unrestricted
-  sessions get no key unless `CODEX_CONTAINER_ENV_VARS` lists it in
+  sessions get no key unless `HULL_JADE_ENV_VARS` lists it in
   unrestricted mode. No key is copied into the image or the policy.
 - `developers.openai.com` serves the OpenAI documentation MCP server
   (`codex mcp add openaiDeveloperDocs --url https://developers.openai.com/mcp`).
   `openai-account` includes it. For the API key, setup proposes `openai-api`.
-  To opt into the extension, set `CODEX_CONTAINER_NETWORK_PROFILE=openai-api-docs`.
+  To opt into the extension, set `HULL_JADE_NETWORK_PROFILE=openai-api-docs`.
   Managed launches qualify the selected profile as needed. For a manually
-  prepared installation, run `--container-qualify` with the same profile first.
+  prepared installation, run `--hull-qualify` with the same profile first.
 - With `openai-api-docs`, both `api.openai.com` and `developers.openai.com`
   can receive workspace data sent with a foreign API key, as the residual
   exfiltration limit above describes.
 - ChatGPT browser sign-in needs a callback on `localhost:1455` that the host
   browser cannot reach, and no port is published. Use
-  `codex-container login --device-auth`, after enabling device code sign-in in
+  `hull-jade login --device-auth`, after enabling device code sign-in in
   the ChatGPT security settings or workspace permissions, or an API key. On
-  Windows, basic setup prints pending `codex-container.ps1 login --device-auth`
-  instructions while `--container-advanced-setup` offers optional device-code
+  Windows, basic setup prints pending `hull-jade.ps1 login --device-auth`
+  instructions while `--hull-advanced-setup` offers optional device-code
   sign-in inside the Podman Machine. It saves credentials in the selected
   wrapper state.
 - Provider sessions place `-c` overrides before your arguments that turn off
@@ -154,35 +158,35 @@ a protected `--no-daemon -c sandbox_mode="danger-full-access"` before your
 arguments, so Codex runs embedded, without its background server, and executes
 commands without its inner sandbox. The guard stays the enforced boundary. A
 `--sandbox` or `-c sandbox_mode=...` you pass after it wins, and an inner
-sandbox selected that way fails before the command. `--container-shell` and
+sandbox selected that way fails before the command. `--hull-shell` and
 `unrestricted` sessions get no override, and Codex's own sandbox keeps working
 in `unrestricted`, on Windows too.
 
 ### Approval bypass
 
-`CODEX_YOLO=1` adds `--yolo` to that session, disabling Codex's approvals and
+`HULL_JADE_YOLO=1` adds `--yolo` to that session, disabling Codex's approvals and
 its sandbox. It accepts `1/true/yes` and `0/false/no` in any case; empty
 means disabled, and any other value, including a word surrounded by spaces,
 stops the launch before image operations. Shell mode validates the value but
 never adds the flag. Disabling YOLO does not neutralize native flags or saved
 settings. Use it only when the container and its mounts are a trusted
-environment: `CODEX_CONTAINER_NETWORK` still sets the network boundary, which
+environment: `HULL_JADE_NETWORK` still sets the network boundary, which
 YOLO and Codex's settings cannot widen.
 
 ### Codex state
 
 On macOS and Windows the default shared Codex configuration and credentials
-live under `~/.config/sandboxes/codex-container/config/` on the host. On Windows
-`~` is `%USERPROFILE%`. The default isolated home is in `codex-container/state/`
+live under `~/.config/hull/hull-jade/config/` on the host. On Windows
+`~` is `%USERPROFILE%`. The default isolated home is in `hull-jade/state/`
 under the same sandbox root. Setup can recover those paths and its non-secret
 preferences after machine recreation. When moving from native Codex or a
 legacy guest `~/.codex` to this host-backed state, sign in again.
 
-The isolated home of `CODEX_CONTAINER_STATE_DIR` holds its own `.codex`, with
+The isolated home of `HULL_JADE_STATE_DIR` holds its own `.codex`, with
 its own configuration, sessions and sign-in: the shared `~/.codex` is neither
 mounted nor imported, so sign in again there. Changing `CODEX_HOME` or the
 isolated home selects other settings and sessions, and nothing is copied
-between them. With `CODEX_CONTAINER_READONLY_STATE`, Codex cannot save
+between them. With `HULL_JADE_READONLY_STATE`, Codex cannot save
 sign-ins or sessions.
 
 ### Toolchains and Codex
@@ -195,8 +199,8 @@ toolchain library, add one line to the project's `AGENTS.md` or to
 Read /toolchains/toolchains.md before using or looking for build tools.
 ```
 
-Recipes cannot set Codex's own variables: `CODEX_CONTAINER_*`, `CODEX_HOME`,
-`CODEX_YOLO` and every `CODEX_` and `OPENAI_` variable (for example
+Recipes cannot set Codex's own variables: `HULL_JADE_*`, `CODEX_HOME`,
+`HULL_JADE_YOLO` and every `CODEX_` and `OPENAI_` variable (for example
 `OPENAI_BASE_URL`). A toolchain installed by another wrapper that sets one
 keeps working here without that variable, with a warning.
 
@@ -214,7 +218,7 @@ itself inside a session, because the image root is read-only.
    `podman pull docker.io/library/node:22-bookworm-slim` and
    `podman image inspect --format '{{.Digest}}'`.
 2. Rebuild explicitly with
-   `CODEX_CONTAINER_NETWORK=unrestricted CODEX_CONTAINER_MAINTENANCE=1 ./codex-container.sh --container-build`.
+   `HULL_JADE_NETWORK=unrestricted HULL_JADE_MAINTENANCE=1 ./hull-jade.sh --hull-build`.
 3. Check `codex --version` and `openspec --version` in the image, then rerun
    `tests/test_image_pins.py` and the adoption checklist's runner modes.
 4. Record the tested versions, digest and results with the date in
@@ -225,12 +229,12 @@ itself inside a session, because the image root is read-only.
 | Guide | What it covers |
 | --- | --- |
 | [Linux & WSL](docs/linux.md) | Rootless Podman prerequisites, `podman.socket` (with/without systemd), direct launches, troubleshooting |
-| [macOS (Apple Silicon)](docs/macos.md) | Homebrew Podman, dedicated `sandboxes` machine & auto start/stop, managed Mac command, verification |
-| [Windows (PowerShell)](docs/windows.md) | Dedicated `sandboxes` WSL machine & auto start/stop, `--container-install` / uninstall, Host CA, toolchains, limits |
+| [macOS (Apple Silicon)](docs/macos.md) | Homebrew Podman, dedicated `hull` machine & auto start/stop, managed Mac command, verification |
+| [Windows (PowerShell)](docs/windows.md) | Dedicated `hull` WSL machine & auto start/stop, `--hull-install` / uninstall, Host CA, toolchains, limits |
 | [Toolchains & Container Tests](docs/toolchains.md) | Shared `/toolchains` library, the 9 standalone toolchain kits, custom recipes, session container engine & nested systemd |
-| [Dependency Mirrors & Host CA](docs/mirrors.md) | `--container-mirror` profiles, `.sandbox-mirrors.json`, LAN/public registries, corporate TLS proxy CA trust |
+| [Dependency Mirrors & Host CA](docs/mirrors.md) | `--hull-mirror` profiles, `.hull-mirrors.json`, LAN/public registries, corporate TLS proxy CA trust |
 | [Security, Mounts & Budgets](docs/security.md) | Workspace & Git worktree mounts, shared vs isolated state, capability drop, memory/CPU/process budgets, SELinux/AppArmor |
 
 **Contracts & maintainers:** [Setup reference](docs/setup.md) · [Network contract](docs/network-contract.md) · [Validation record](docs/validation.md)
 
-Shared components and user guides adopted from `sandbox-container` `sandbox-ref-58`.
+Shared components and user guides adopted from `hull-core` `hull-ref-1`.

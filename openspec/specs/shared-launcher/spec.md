@@ -1,19 +1,19 @@
 # shared-launcher Specification
 
 ## Purpose
-Defines how Codex's launcher is built from the shared Bash core of the `sandbox-container` reference and Codex's own agent part, so launcher behavior is specified, fixed and tested once for all wrappers.
+Defines how Codex's launcher is built from the shared Bash core of the `hull-core` reference and Codex's own agent part, so launcher behavior is specified, fixed and tested once for all wrappers.
 
 ## Requirements
 
 ### Requirement: Launcher runs on the shared core
-`codex-container.sh` SHALL be the thin entry script of the reference. It SHALL be identical to the reference's `sandbox-container.sh` after the wrapper name is replaced, and SHALL only source `launcher/core.sh` with `agent/launcher.sh` and its arguments. `launcher/core.sh` SHALL be a byte-identical copy from the adopted reference tag, recorded in the reference-copy manifest. Codex SHALL NOT keep launcher logic outside the core and its agent part.
+`hull-jade.sh` SHALL be the thin entry script of the reference. It SHALL be identical to the reference's `hull-core.sh` after the wrapper name is replaced, and SHALL only source `launcher/core.sh` with `agent/launcher.sh` and its arguments. `launcher/core.sh` SHALL be a byte-identical copy from the adopted reference tag, recorded in the reference-copy manifest. Codex SHALL NOT keep launcher logic outside the core and its agent part.
 
 #### Scenario: Core edited in this wrapper
 - **WHEN** `launcher/core.sh` differs from the adopted reference tag
 - **THEN** the reference-copy test fails naming the file
 
 #### Scenario: Entry script compared with the reference
-- **WHEN** `codex-container.sh` is compared with the reference entry script after replacing the wrapper name
+- **WHEN** `hull-jade.sh` is compared with the reference entry script after replacing the wrapper name
 - **THEN** they are identical
 
 ### Requirement: Codex agent launcher part
@@ -28,14 +28,14 @@ Defines how Codex's launcher is built from the shared Bash core of the `sandbox-
 - **THEN** it lists `openai-api=OPENAI_API_KEY`, `openai-api-docs=OPENAI_API_KEY` and `openai-account=` with an empty credential
 
 #### Scenario: Help documents the approval bypass
-- **WHEN** `--container-help` runs
-- **THEN** it lists `CODEX_YOLO` with `--yolo` after the common variables, and states that it is never applied in shell mode
+- **WHEN** `--hull-help` runs
+- **THEN** it lists `HULL_JADE_YOLO` with `--yolo` after the common variables, and states that it is never applied in shell mode
 
 ### Requirement: Protected Codex arguments by mode
 In offline, mirror and provider Codex sessions, the agent part SHALL place `--no-daemon` and `-c sandbox_mode="danger-full-access"` before the approval bypass and the user's arguments. Provider sessions SHALL also receive the protected `-c` overrides that disable update checks, analytics, feedback, OTEL export, apps and plugins. Unrestricted sessions, shell mode and the qualification probe SHALL receive none of them.
 
 #### Scenario: Provider session arguments
-- **WHEN** a provider Codex session starts with `CODEX_YOLO=1` and the user arguments `exec "a b"`
+- **WHEN** a provider Codex session starts with `HULL_JADE_YOLO=1` and the user arguments `exec "a b"`
 - **THEN** the application runs `/usr/local/bin/codex --no-daemon -c sandbox_mode="danger-full-access"`, then the provider overrides, then `--yolo`, then `exec` and `a b` as two arguments
 
 #### Scenario: Offline session arguments
@@ -58,8 +58,8 @@ Codex's launcher behavior SHALL be tested by the shared `tests/test_launcher.py`
 - **THEN** it runs both `tests/test_launcher.py` and `tests/test_wrapper.py` against this checkout
 
 #### Scenario: Approval bypass combinations
-- **WHEN** `tests/test_wrapper.py` runs every combination of `CODEX_YOLO` and shell mode in unrestricted shared and isolated modes
-- **THEN** only `CODEX_YOLO` determines the `--yolo` argument, and no combination mounts a Podman socket
+- **WHEN** `tests/test_wrapper.py` runs every combination of `HULL_JADE_YOLO` and shell mode in unrestricted shared and isolated modes
+- **THEN** only `HULL_JADE_YOLO` determines the `--yolo` argument, and no combination mounts a Podman socket
 
 ### Requirement: Launcher files pass ShellCheck
 `launcher/core.sh`, `launcher/windows/bootstrap.sh`, the launcher fixtures and every `agent/launcher.sh` SHALL each pass ShellCheck alone, at warning level. Each SHALL declare its shell with a `shell=bash` directive. A suppressed finding SHALL concern only data and state the core shares with the agent part, or an indirectly assigned variable, and SHALL carry a comment naming the reason. The reference SHALL provide a check with a pinned ShellCheck version that runs on any checkout.

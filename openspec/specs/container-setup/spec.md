@@ -26,7 +26,7 @@ Basic setup SHALL ask for agent memory, CPU and process limits (`6g`, `4`, `1024
 - **AND** authentication uses the existing credentials or prints pending instructions without asking to log in
 
 ### Requirement: Dedicated interactive setup invocation
-`--container-setup` SHALL run basic setup and `--container-advanced-setup` SHALL run advanced setup before ordinary runtime preflight. Each command SHALL require an interactive terminal and SHALL be used alone. Setup SHALL never implicitly start an ordinary Codex session. Help SHALL take precedence, describe both commands and remain side effect free.
+`--hull-setup` SHALL run basic setup and `--hull-advanced-setup` SHALL run advanced setup before ordinary runtime preflight. Each command SHALL require an interactive terminal and SHALL be used alone. Setup SHALL never implicitly start an ordinary Codex session. Help SHALL take precedence, describe both commands and remain side effect free.
 
 #### Scenario: Setup before runtime configuration exists
 - **WHEN** a terminal user requests either setup command with no protected installation or prepared image
@@ -42,12 +42,12 @@ Basic setup SHALL ask for agent memory, CPU and process limits (`6g`, `4`, `1024
 - **THEN** help succeeds without loading managed preferences, prompting or requiring Podman
 
 ### Requirement: Workflow questionnaire with explicit defaults
-Basic setup SHALL select Codex's `provider` mode and resolve omitted choices from advanced defaults, compatible saved settings, and host `preferences.json` on a fresh Podman Machine, subject to basic overrides for networking, resources, CA trust and `CODEX_YOLO`. With a host sandbox root active, default shared configuration SHALL be `<host_root>/codex-container/config` and default isolated state `<host_root>/codex-container/state`. Advanced setup SHALL offer the conditional choices and saved answers.
+Basic setup SHALL select Codex's `provider` mode and resolve omitted choices from advanced defaults, compatible saved settings, and host `preferences.json` on a fresh Podman Machine, subject to basic overrides for networking, resources, CA trust and `HULL_JADE_YOLO`. With a host sandbox root active, default shared configuration SHALL be `<host_root>/hull-jade/config` and default isolated state `<host_root>/hull-jade/state`. Advanced setup SHALL offer the conditional choices and saved answers.
 
 #### Scenario: First basic setup
 - **WHEN** Codex is installed for the first time through basic setup
-- **THEN** setup selects `provider` with account authentication (`openai-account`) and `CODEX_YOLO`
-- **AND** it uses shared state (`<host_root>/codex-container/config` when a host sandbox root is active, or `~/.codex` on native Linux), the current workspace and the default installation, command and runtime paths
+- **THEN** setup selects `provider` with account authentication (`openai-account`) and `HULL_JADE_YOLO`
+- **AND** it uses shared state (`<host_root>/hull-jade/config` when a host sandbox root is active, or `~/.codex` on native Linux), the current workspace and the default installation, command and runtime paths
 
 #### Scenario: Basic rerun over advanced preferences
 - **WHEN** basic setup reruns over an installation with a saved mode different from `provider`
@@ -69,7 +69,7 @@ Basic setup SHALL select Codex's `provider` mode and resolve omitted choices fro
 - **THEN** its network question proposes the saved mode, including explicit offline
 
 ### Requirement: Optional authority requires deliberate selection
-Advanced setup SHALL explain and require deliberate choices for unrestricted networking, permission bypass, worktree-parent exposure and host CA trust. Basic setup SHALL enable Codex permission bypass (`CODEX_YOLO`) and SHALL require opt-in for CA trust. Neither workflow SHALL offer host Podman delegation.
+Advanced setup SHALL explain and require deliberate choices for unrestricted networking, permission bypass, worktree-parent exposure and host CA trust. Basic setup SHALL enable Codex permission bypass (`HULL_JADE_YOLO`) and SHALL require opt-in for CA trust. Neither workflow SHALL offer host Podman delegation.
 
 #### Scenario: Restricted networking and delegation conflict
 - **WHEN** a rerun finds saved preferences with host delegation
@@ -82,7 +82,7 @@ Advanced setup SHALL explain and require deliberate choices for unrestricted net
 
 #### Scenario: Supported permission bypass
 - **WHEN** basic setup runs for Codex
-- **THEN** its plan and saved preferences enable `CODEX_YOLO`
+- **THEN** its plan and saved preferences enable `HULL_JADE_YOLO`
 
 ### Requirement: Installed host prerequisites only
 Setup SHALL check that Podman is installed and supports Linux rootless operation, and diagnose missing user-session, rootless, native-storage and mode dependencies with actionable guidance. It SHALL NOT install packages, escalate privileges, edit subordinate IDs, enable lingering or edit system-wide WSL config. On macOS and Windows, the host entry MAY initialize and configure the user-scoped dedicated Podman Machine via `podman` without privilege escalation or editing `.wslconfig` or `containers.conf`.
@@ -97,8 +97,8 @@ Setup SHALL check that Podman is installed and supports Linux rootless operation
 - **THEN** setup reports that mode as unavailable and does not publish a ready configuration or select unrestricted mode automatically
 
 #### Scenario: Dedicated Podman Machine preparation stays user-scoped
-- **WHEN** macOS or Windows setup initializes or configures the dedicated `sandboxes` Podman Machine
-- **THEN** it uses only the installed user-scoped `podman` CLI and writes shared machine settings under the user's `~/.config/sandboxes/machine.json`
+- **WHEN** macOS or Windows setup initializes or configures the dedicated `hull` Podman Machine
+- **THEN** it uses only the installed user-scoped `podman` CLI and writes shared machine settings under the user's `~/.config/hull/machine.json`
 - **AND** it does not install packages, escalate privileges, edit `~/.config/containers/containers.conf`, or edit `%USERPROFILE%\.wslconfig`
 
 ### Requirement: User-scoped Podman service preparation
@@ -137,7 +137,7 @@ Both workflows SHALL display the effective configuration and planned effects, in
 - **AND** ordinary launches still require separate authorization for missing-image builds or refreshes
 
 ### Requirement: Protected complete installation
-Setup SHALL prepare all required files (including `launcher/core.sh` and `agent/launcher.sh`) in a native installation outside writable workspace, worktree-parent and state trees, validating ownership, ancestors and overlaps without repairing permissions or importing credentials. With `<host_root>` active, state mounts SHALL stay inside `<host_root>/codex-container/` and away from control/sibling paths, while workspaces stay outside `<host_root>`. Setup and smoke SHALL ignore `CODEX_CONTAINER_ENV_VARS` and `CODEX_CONTAINER_READONLY_STATE`.
+Setup SHALL prepare all required files (including `launcher/core.sh` and `agent/launcher.sh`) in a native installation outside writable workspace, worktree-parent and state trees, validating ownership, ancestors and overlaps without repairing permissions or importing credentials. With `<host_root>` active, state mounts SHALL stay inside `<host_root>/hull-jade/` and away from control/sibling paths, while workspaces stay outside `<host_root>`. Setup and smoke SHALL ignore `HULL_JADE_ENV_VARS` and `HULL_JADE_READONLY_STATE`.
 
 #### Scenario: Checkout on a Windows mount
 - **WHEN** setup runs from a checkout on a permission-emulating Windows filesystem and the user selects a valid native installation
@@ -153,7 +153,7 @@ Setup SHALL prepare all required files (including `launcher/core.sh` and `agent/
 - **THEN** the release contains `launcher/core.sh` and `agent/launcher.sh` as protected files, and a managed launch refuses a release where either is writable by others
 
 #### Scenario: Host sandbox control and sibling paths stay isolated from state mounts
-- **WHEN** setup or a managed launch with `<host_root>` active selects a state directory that equals `<host_root>`, `<host_root>/codex-container`, or `<host_root>/shared`, or overlaps `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, or another wrapper's subtree
+- **WHEN** setup or a managed launch with `<host_root>` active selects a state directory that equals `<host_root>`, `<host_root>/hull-jade`, or `<host_root>/shared`, or overlaps `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, or another wrapper's subtree
 - **THEN** validation fails before image preparation or container launch naming the conflicting path
 
 ### Requirement: Mode-specific image and guard preparation
@@ -171,7 +171,7 @@ Setup SHALL inspect or prepare the runtime image and the additional components r
 
 #### Scenario: Runtime image built by the wrapper
 - **WHEN** setup needs the runtime image
-- **THEN** it runs the wrapper's `--container-build` without Codex arguments, so the image carries the current `build-inputs-hash` label
+- **THEN** it runs the wrapper's `--hull-build` without Codex arguments, so the image carries the current `build-inputs-hash` label
 
 #### Scenario: Preparation fails
 - **WHEN** an image build, image inspection, guard compilation or validation fails
@@ -188,7 +188,7 @@ Setup SHALL inspect or prepare the runtime image and the additional components r
 - **AND** setup prepares the private profile library and reports authentication as not applicable
 
 ### Requirement: Persistent non-secret managed launch preferences
-Setup SHALL save versioned non-secret preferences and a managed launcher usable from any workspace without exports. Preferences and launcher code SHALL stay outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and the current directory. Direct invocation SHALL accept explicit runtime modes. An unset or empty effective mode SHALL select Codex's provider default, which needs the provider settings or gets setup guidance. The saved workspace scope SHALL apply only to session launches: host management commands such as `--container-toolchain` and `--container-mirror` SHALL reach the wrapper with their arguments unchanged.
+Setup SHALL save versioned non-secret preferences and a managed launcher usable from any workspace without exports. Preferences and launcher code SHALL stay outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and the current directory. Direct invocation SHALL accept explicit runtime modes. An unset or empty effective mode SHALL select Codex's provider default, which needs the provider settings or gets setup guidance. The saved workspace scope SHALL apply only to session launches: host management commands such as `--hull-toolchain` and `--hull-mirror` SHALL reach the wrapper with their arguments unchanged.
 
 #### Scenario: New terminal and workspace
 - **WHEN** the user invokes the managed launcher in a new terminal from a separate workspace
@@ -220,7 +220,7 @@ Setup SHALL save versioned non-secret preferences and a managed launcher usable 
 - **AND** existing mode-specific readiness and qualification checks still determine whether an application can start
 
 #### Scenario: Empty network override is not replaced
-- **WHEN** an operator explicitly sets `CODEX_CONTAINER_NETWORK` to an empty value for a managed launch whose saved mode is offline or unrestricted
+- **WHEN** an operator explicitly sets `HULL_JADE_NETWORK` to an empty value for a managed launch whose saved mode is offline or unrestricted
 - **THEN** the empty value overrides the saved mode and the wrapper applies its provider default, with setup guidance when the provider settings are missing
 - **AND** it does not silently restore the saved mode
 
@@ -230,12 +230,12 @@ Setup SHALL save versioned non-secret preferences and a managed launcher usable 
 - **AND** mode selection alone does not authorize maintenance or restricted qualification
 
 #### Scenario: Toolchain command with the saved worktree scope
-- **WHEN** setup saved the worktree scope and the operator runs the managed launcher with `--container-toolchain list`, on Linux or through the Windows entry
+- **WHEN** setup saved the worktree scope and the operator runs the managed launcher with `--hull-toolchain list`, on Linux or through the Windows entry
 - **THEN** the toolchain command lists the library and no session starts
 - **AND** a session started by the same launcher still mounts the parent of the current directory
 
 #### Scenario: Mirror command with the saved worktree scope
-- **WHEN** setup saved the worktree scope and the operator invokes `--container-mirror add` through the managed launcher
+- **WHEN** setup saved the worktree scope and the operator invokes `--hull-mirror add` through the managed launcher
 - **THEN** the management command runs on the host and validates the import against the effective widened workspace and state mounts
 
 ### Requirement: Credential-preserving authentication assistance
@@ -398,7 +398,7 @@ Both workflows SHALL validate the budget answers using the launcher's rules and 
 - **AND** basic setup offers memory `6g` and carries forward lifetime `3600` without a question
 
 ### Requirement: Saved budgets govern managed launches and verification
-The managed launcher SHALL supply saved budgets and lifetime through `CODEX_CONTAINER_MEMORY_LIMIT`, `CODEX_CONTAINER_CPU_LIMIT`, `CODEX_CONTAINER_PIDS_LIMIT` and `CODEX_CONTAINER_RUN_TIMEOUT` when absent from the launch environment, while explicit variables take precedence. Setup smoke and qualification SHALL use saved values for every enforceable budget through cgroup controllers or the process rlimit fallback.
+The managed launcher SHALL supply saved budgets and lifetime through `HULL_JADE_MEMORY_LIMIT`, `HULL_JADE_CPU_LIMIT`, `HULL_JADE_PIDS_LIMIT` and `HULL_JADE_RUN_TIMEOUT` when absent from the launch environment, while explicit variables take precedence. Setup smoke and qualification SHALL use saved values for every enforceable budget through cgroup controllers or the process rlimit fallback.
 
 #### Scenario: Managed launch uses saved budgets
 - **WHEN** the user launches through the managed command with no budget variables exported
@@ -406,7 +406,7 @@ The managed launcher SHALL supply saved budgets and lifetime through `CODEX_CONT
 - **AND** a restricted launch reuses the setup report when it matches the current identity and is reusable, or qualifies the same settings for the current host
 
 #### Scenario: Explicit override differs from qualified values
-- **WHEN** the user exports `CODEX_CONTAINER_MEMORY_LIMIT=16g` for a restricted managed launch qualified with `4g`
+- **WHEN** the user exports `HULL_JADE_MEMORY_LIMIT=16g` for a restricted managed launch qualified with `4g`
 - **THEN** the managed bootstrap qualifies the effective 16g limit and starts Codex only after qualification succeeds
 
 #### Scenario: Smoke verifies saved values
@@ -496,7 +496,7 @@ Before copying installation inputs into a new release, setup SHALL refuse any in
 When the Windows entry starts setup, setup SHALL omit the shell `PATH` guidance and the managed-command lines for launching and reviewing setup from its plan and summary, and SHALL state that the Windows entry starts sessions. Its pending authentication steps SHALL name `<name>.ps1` and PowerShell's `$env:`, not the managed command. Setup started from a Linux shell SHALL keep that guidance.
 
 #### Scenario: Setup from the Windows entry
-- **WHEN** the user runs `<name>.ps1 --container-setup`, or `--container-install` runs setup from the installed copy
+- **WHEN** the user runs `<name>.ps1 --hull-setup`, or `--hull-install` runs setup from the installed copy
 - **THEN** the setup output contains no `export PATH=` line, no shell startup file and no distribution path of the managed command, and the entry then prints how to start sessions
 
 #### Scenario: Login postponed from the Windows entry
@@ -554,12 +554,12 @@ Every image build context shipped by a release SHALL admit through its `.contain
 #### Scenario: Proxy image build context admits all mirror modules
 - **WHEN** setup builds the egress proxy image from `network/Containerfile`
 - **THEN** `network/.containerignore` admits `Containerfile`, `.containerignore`, and every module named in `COPY` (including `mirror.py`, `mirror_policy.py`, `mirror_cache.py`, and `mirror_metadata.py`)
-- **AND** every local module imported by those proxy files is copied into `/opt/sandbox-egress/`
+- **AND** every local module imported by those proxy files is copied into `/opt/hull-egress/`
 
 #### Scenario: Runtime image includes modules imported by copied egress code
 - **WHEN** the runtime image is built from `Containerfile`
 - **THEN** `.containerignore` admits every file copied by `Containerfile`
-- **AND** `Containerfile` copies `network/revisions.py` alongside `network/relay.py` and `network/mux.py` so `/opt/sandbox-egress/mux.py` resolves its local imports inside the built image
+- **AND** `Containerfile` copies `network/revisions.py` alongside `network/relay.py` and `network/mux.py` so `/opt/hull-egress/mux.py` resolves its local imports inside the built image
 
 #### Scenario: Proxy image reuse invalidates when the build-context allowlist changes
 - **WHEN** `network/.containerignore` differs between the previous release and the candidate release during setup
@@ -597,19 +597,20 @@ When the verified engine reports SELinux enabled, guided setup SHALL list in its
 #### Scenario: Operator workspaces
 - **WHEN** setup prepares an installation
 - **THEN** no operator workspace or project directory is listed or labeled
+
 ### Requirement: Portable host wrapper preferences for machine recovery
-When a host sandbox data directory is active, setup SHALL save versioned non-secret portable preferences (`schema_version: 1`: `wrapper`, `network`, `auth`, `state_mode`, `yolo`, `worktree`, budgets, `run_timeout`, `trust_ca`) atomically to `<host_root>/codex-container/preferences.json` upon activation. On a fresh machine with no guest `setup.json`, setup SHALL validate and load `preferences.json` to seed defaults without auto-migrating guest credentials.
+When a host sandbox data directory is active, setup SHALL save versioned non-secret portable preferences (`schema_version: 1`: `wrapper`, `network`, `auth`, `state_mode`, `yolo`, `worktree`, budgets, `run_timeout`, `trust_ca`) atomically to `<host_root>/hull-jade/preferences.json` upon activation. On a fresh machine with no guest `setup.json`, setup SHALL validate and load `preferences.json` to seed defaults without auto-migrating guest credentials.
 
 #### Scenario: Portable preferences saved on activation
 - **WHEN** setup activates a release with a host sandbox data directory active
-- **THEN** setup writes `<host_root>/codex-container/preferences.json` atomically with `schema_version: 1`, `wrapper: "codex-container"`, and only non-secret portable settings (omitting guest-local paths, image IDs, and credentials)
+- **THEN** setup writes `<host_root>/hull-jade/preferences.json` atomically with `schema_version: 1`, `wrapper: "hull-jade"`, and only non-secret portable settings (omitting guest-local paths, image IDs, and credentials)
 
 #### Scenario: Fresh Podman Machine seeds defaults from host preferences
-- **WHEN** the Podman Machine was recreated so no guest `setup.json` exists, `<host_root>/codex-container/preferences.json` exists, and the operator runs `--container-setup` or `--container-advanced-setup`
-- **THEN** setup validates `preferences.json`, seeds the questionnaire defaults (including `state_mode` mapping to `<host_root>/codex-container/config` or `<host_root>/codex-container/state`, `worktree`, `auth`, and saved budgets/lifetime in advanced setup), and neither copies nor imports guest-local credentials
+- **WHEN** the Podman Machine was recreated so no guest `setup.json` exists, `<host_root>/hull-jade/preferences.json` exists, and the operator runs `--hull-setup` or `--hull-advanced-setup`
+- **THEN** setup validates `preferences.json`, seeds the questionnaire defaults (including `state_mode` mapping to `<host_root>/hull-jade/config` or `<host_root>/hull-jade/state`, `worktree`, `auth`, and saved budgets/lifetime in advanced setup), and neither copies nor imports guest-local credentials
 
 #### Scenario: Malformed or untrusted host preferences refused
-- **WHEN** `<host_root>/codex-container/preferences.json` is a symlink, has an unsupported schema version, contains unknown fields, mismatches `codex-container`, or fails privacy validation
+- **WHEN** `<host_root>/hull-jade/preferences.json` is a symlink, has an unsupported schema version, contains unknown fields, mismatches `hull-jade`, or fails privacy validation
 - **THEN** setup fails naming `preferences.json` before mutating installation state or preparing images
 
 ### Requirement: Post-setup saved toolchain restore prompt
@@ -617,11 +618,11 @@ After setup activates a release and finishes re-verification while a host sandbo
 
 #### Scenario: Operator accepts post-setup toolchain restore
 - **WHEN** setup activates a release on a fresh machine while `<host_root>/shared/toolchains/` contains saved recipes absent from the guest library and the operator answers yes
-- **THEN** setup invokes `--container-toolchain restore` using the activated release so missing toolchains are installed in dependency order and verified against the new runtime image
+- **THEN** setup invokes `--hull-toolchain restore` using the activated release so missing toolchains are installed in dependency order and verified against the new runtime image
 
 #### Scenario: Operator declines post-setup toolchain restore
 - **WHEN** saved host toolchain recipes are missing from the guest library and the operator declines the post-setup restore prompt
-- **THEN** setup completes normally, keeps the activated release ready, and prints `codex-container --container-toolchain restore` for later use
+- **THEN** setup completes normally, keeps the activated release ready, and prints `hull-jade --hull-toolchain restore` for later use
 
 #### Scenario: Restore failure does not roll back the activated sandbox
 - **WHEN** the operator accepts the post-setup restore prompt and one or more saved recipes fail to restore

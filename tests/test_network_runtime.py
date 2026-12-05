@@ -20,8 +20,8 @@ from guard_terminal_probe import terminal_skip_reason  # noqa: E402
 sys.path.insert(0, str(ROOT / 'setup'))
 import engine  # noqa: E402
 import qualification_records as records  # noqa: E402
-IMAGE = os.environ.get('CODEX_CONTAINER_IMAGE', 'localhost/codex-cli:latest')
-ENGINE_IMAGE = os.environ.get('CODEX_CONTAINER_ENGINE_IMAGE', 'localhost/codex-cli-engine:latest')
+IMAGE = os.environ.get('HULL_JADE_IMAGE', 'localhost/hull-jade:latest')
+ENGINE_IMAGE = os.environ.get('HULL_JADE_ENGINE_IMAGE', 'localhost/hull-jade-engine:latest')
 # The guard pair each installation takes from the class's guard build.
 GUARD_FILES = tuple('network/bin/' + name for name in (records.GUARD, records.GUARD + '.sha256'))
 
@@ -35,7 +35,7 @@ def installation_files():
     their one list; the whole network/ package.
     """
     names = [path for path in records.SHARED_CODE if path not in GUARD_FILES]
-    names += ['codex-container.sh', 'agent/launcher.sh', 'agent/profile.json', 'agent/policies/default.json',
+    names += ['hull-jade.sh', 'agent/launcher.sh', 'agent/profile.json', 'agent/policies/default.json',
               'setup/common.py', 'setup/toolchains.py', 'setup/mirrors.py', 'setup/engine.py', 'Containerfile',
               '.containerignore', 'launcher/core.sh', *engine.INPUTS, 'network/resolv.conf']
     names += ['network/' + source.name for source in (ROOT / 'network').glob('*.py')]
@@ -54,7 +54,7 @@ class NetworkRuntimeInstallation(unittest.TestCase):
     """The test installation holds every qualified file; no real engine needed."""
 
     def test_checkout_installation_holds_every_qualified_file(self):
-        with tempfile.TemporaryDirectory(dir=os.environ.get('SANDBOX_TEST_TMPDIR')) as directory:
+        with tempfile.TemporaryDirectory(dir=os.environ.get('HULL_TEST_TMPDIR')) as directory:
             install(Path(directory), installation_files())
             missing = [path for path in records.SHARED_CODE
                        if path not in GUARD_FILES and not (Path(directory) / path).is_file()]
@@ -62,7 +62,7 @@ class NetworkRuntimeInstallation(unittest.TestCase):
         self.assertIn('launcher/macos/guest.py', records.SHARED_CODE)
 
 
-@unittest.skipUnless(os.environ.get('SANDBOX_RUNTIME_TESTS') == '1', 'requires real rootless engine')
+@unittest.skipUnless(os.environ.get('HULL_RUNTIME_TESTS') == '1', 'requires real rootless engine')
 class NetworkRuntime(unittest.TestCase):
     _shared_fixtures = False
     _provider_cache = None
@@ -71,10 +71,10 @@ class NetworkRuntime(unittest.TestCase):
     def setUpClass(cls):
         cls._shared_fixtures = True
         cls._provider_cache = None
-        cls.guard_output = tempfile.TemporaryDirectory(prefix='network-guard-', dir=os.environ.get('SANDBOX_TEST_STATE_ROOT'))
+        cls.guard_output = tempfile.TemporaryDirectory(prefix='network-guard-', dir=os.environ.get('HULL_TEST_STATE_ROOT'))
         cls.addClassCleanup(cls.guard_output.cleanup)
         result = subprocess.run(['bash', str(ROOT / 'network/build-guard.sh'), cls.guard_output.name],
-            env=os.environ | {'CODEX_CONTAINER_MAINTENANCE': '1'}, capture_output=True, text=True, timeout=60)
+            env=os.environ | {'HULL_JADE_MAINTENANCE': '1'}, capture_output=True, text=True, timeout=60)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
 
@@ -102,20 +102,20 @@ class NetworkRuntime(unittest.TestCase):
         return result.stdout.strip()
 
     def setUp(self):
-        self.base = Path(tempfile.mkdtemp(prefix='network-runtime-', dir=os.environ.get('SANDBOX_TEST_STATE_ROOT')))
+        self.base = Path(tempfile.mkdtemp(prefix='network-runtime-', dir=os.environ.get('HULL_TEST_STATE_ROOT')))
         self.addCleanup(shutil.rmtree, self.base)
         self.install = Path(self.guard_output.name) / 'installed' if self._shared_fixtures else self.base / 'installed'
         self.install.mkdir(mode=0o700, exist_ok=True)
         # Every qualified file, so the gate's identity never misses one (installation_files).
         install(self.install, installation_files())
-        self.wrapper = self.install / 'codex-container.sh'
+        self.wrapper = self.install / 'hull-jade.sh'
         self.wrapper.chmod(0o700)
         binary_dir = self.install / 'network/bin'
         binary_dir.mkdir(mode=0o700, exist_ok=True)
-        for name in ('sandbox-egress-guard', 'sandbox-egress-guard.sha256'):
+        for name in ('hull-egress-guard', 'hull-egress-guard.sha256'):
             (binary_dir / name).unlink(missing_ok=True)
             shutil.copyfile(Path(self.guard_output.name) / name, binary_dir / name)
-        (binary_dir / 'sandbox-egress-guard').chmod(0o500)
+        (binary_dir / 'hull-egress-guard').chmod(0o500)
         # With the engine image prepared, the installation gets the engine's seccomp
         # profile as setup would write it (qualification then covers the engine).
         engine_profile = self.engine_profile()
@@ -130,19 +130,19 @@ class NetworkRuntime(unittest.TestCase):
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.base / 'home'),
                     'CONTAINER_HOST': os.environ['CONTAINER_HOST'],
                     # Ordinary launches require explicit mode since N20.
-                    'CODEX_CONTAINER_NETWORK': 'offline',
-                    'CODEX_CONTAINER_STATE_DIR': str(self.base / 'state'),
-                    'CODEX_CONTAINER_IMAGE': IMAGE,
-                    'CODEX_CONTAINER_NETWORK_RUNTIME_DIR': str(self.runtime)}
+                    'HULL_JADE_NETWORK': 'offline',
+                    'HULL_JADE_STATE_DIR': str(self.base / 'state'),
+                    'HULL_JADE_IMAGE': IMAGE,
+                    'HULL_JADE_NETWORK_RUNTIME_DIR': str(self.runtime)}
         self._qualified = set()
 
     def ensure_qualification(self, environment):
         values = self.env | environment
         # Prepare real reports on the same protected installation. Never copy or
         # fabricate receipts; both state modes are covered by each actual gate.
-        inputs = {key:value for key,value in values.items() if key.startswith('CODEX_CONTAINER_')
-                  and key not in ('CODEX_CONTAINER_STATE_DIR','CODEX_CONTAINER_NETWORK_RUNTIME_DIR')}
-        for key in ('CODEX_CONTAINER_NETWORK_POLICY','CODEX_CONTAINER_CA_BUNDLE'):
+        inputs = {key:value for key,value in values.items() if key.startswith('HULL_JADE_')
+                  and key not in ('HULL_JADE_STATE_DIR','HULL_JADE_NETWORK_RUNTIME_DIR')}
+        for key in ('HULL_JADE_NETWORK_POLICY','HULL_JADE_CA_BUNDLE'):
             path = values.get(key)
             if path and Path(path).is_file():
                 inputs[key + '_sha256'] = hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -154,7 +154,7 @@ class NetworkRuntime(unittest.TestCase):
         check = subprocess.run(['python3','-I',str(self.install/'network/qualify.py'),'check'],
             cwd=self.project,env=clean,capture_output=True,text=True,timeout=360)
         if check.returncode:
-            result = subprocess.run([str(self.wrapper),'--container-qualify'],cwd=self.project,
+            result = subprocess.run([str(self.wrapper),'--hull-qualify'],cwd=self.project,
                 env=clean,capture_output=True,text=True,timeout=360)
             self.assert_success(result)
         self._qualified.add(token)
@@ -162,7 +162,7 @@ class NetworkRuntime(unittest.TestCase):
     def shell(self, script, qualify=True, **environment):
         if qualify:
             self.ensure_qualification(environment)
-        return subprocess.run([str(self.wrapper), '--container-shell'], cwd=self.project,
+        return subprocess.run([str(self.wrapper), '--hull-shell'], cwd=self.project,
                               env=self.env | environment, input='set -Eeuo pipefail\n' + script,
                               text=True, capture_output=True, timeout=45)
 
@@ -174,7 +174,7 @@ class NetworkRuntime(unittest.TestCase):
         # Attribute resources to this disposable runtime, never to the role alone.
         owned = []
         for ident in self.podman('ps', '--all', '--no-trunc', '--filter',
-                                 'label=io.codex-container.egress', '--format', '{{.ID}}').splitlines():
+                                 'label=io.hull-jade.egress', '--format', '{{.ID}}').splitlines():
             result = subprocess.run(['podman', 'inspect', '--format', '{{json .Mounts}}', ident],
                                     capture_output=True, text=True, timeout=10)
             if result.returncode and ('no such' in result.stderr or 'not known' in result.stderr):
@@ -192,21 +192,21 @@ class NetworkRuntime(unittest.TestCase):
         for mode in ('offline', 'provider'):
             # Provider mode checks its own settings first, so the grid supplies them.
             settings = provider if mode == 'provider' else {}
-            for state in ('', self.env['CODEX_CONTAINER_STATE_DIR']):
+            for state in ('', self.env['HULL_JADE_STATE_DIR']):
                 for shell in (False, True):
                     for yolo in ('0', '1'):
-                        result = subprocess.run([str(self.wrapper), *(['--container-shell'] if shell else ['--version'])],
-                            cwd=self.project, env=self.env | settings | {'CODEX_CONTAINER_NETWORK':mode,
-                                'CODEX_CONTAINER_STATE_DIR':state, 'CODEX_YOLO':yolo,
-                                'CODEX_CONTAINER_PODMAN':'1'}, input='', capture_output=True, text=True, timeout=10)
+                        result = subprocess.run([str(self.wrapper), *(['--hull-shell'] if shell else ['--version'])],
+                            cwd=self.project, env=self.env | settings | {'HULL_JADE_NETWORK':mode,
+                                'HULL_JADE_STATE_DIR':state, 'HULL_JADE_YOLO':yolo,
+                                'HULL_JADE_PODMAN':'1'}, input='', capture_output=True, text=True, timeout=10)
                         self.assertEqual(result.returncode, 1)
-                        self.assertIn('CODEX_CONTAINER_PODMAN=1: host Podman delegation was removed', result.stderr)
+                        self.assertIn('HULL_JADE_PODMAN=1: host Podman delegation was removed', result.stderr)
         for mode in ('offline', 'provider'):
-            for state in ('', self.env['CODEX_CONTAINER_STATE_DIR']):
-                environment = provider | {'CODEX_CONTAINER_NETWORK':mode}
+            for state in ('', self.env['HULL_JADE_STATE_DIR']):
+                environment = provider | {'HULL_JADE_NETWORK':mode}
                 result = self.shell('test ! -S /run/podman/podman.sock; test -z "${CONTAINER_HOST+x}"\n',
-                    **environment, CODEX_CONTAINER_STATE_DIR=state,
-                    CODEX_CONTAINER_PODMAN='true', CODEX_CONTAINER_PODMAN_SOCKET='/absent/disabled.sock')
+                    **environment, HULL_JADE_STATE_DIR=state,
+                    HULL_JADE_PODMAN='true', HULL_JADE_PODMAN_SOCKET='/absent/disabled.sock')
                 self.assert_success(result)
 
     def provider_fixture(self):
@@ -216,14 +216,14 @@ class NetworkRuntime(unittest.TestCase):
             policy_file.write_text(json.dumps(value)); policy_file.chmod(0o600)
             self.policy_file = policy_file
             shutil.copyfile(context/'cert.pem',self.project/'cert.pem')
-            return context, dict(CODEX_CONTAINER_NETWORK='provider',
-                CODEX_CONTAINER_NETWORK_POLICY=str(policy_file),CODEX_CONTAINER_NETWORK_PROFILE='controlled-test',
-                CODEX_CONTAINER_EGRESS_IMAGE=fixture_id)
+            return context, dict(HULL_JADE_NETWORK='provider',
+                HULL_JADE_NETWORK_POLICY=str(policy_file),HULL_JADE_NETWORK_PROFILE='controlled-test',
+                HULL_JADE_EGRESS_IMAGE=fixture_id)
         context = (Path(self.guard_output.name) if self._shared_fixtures else self.base) / 'fixture'
         context.mkdir(mode=0o700)
         # Build production proxy from the checked-out source and pin the result
         # by immutable image ID for this disposable operator policy invocation.
-        proxy_tag = 'localhost/codex-egress-test-' + uuid.uuid4().hex
+        proxy_tag = 'localhost/hull-jade-egress-test-' + uuid.uuid4().hex
         cleanup = type(self).addClassCleanup if self._shared_fixtures else self.addCleanup
         cleanup(self.podman, 'rmi', '--force', proxy_tag)
         self.podman('build', '--pull=never', '--tag', proxy_tag, '--file',
@@ -258,10 +258,10 @@ class NetworkRuntime(unittest.TestCase):
         policy_file = self.install / 'test-policy.json'
         policy_file.write_text(json.dumps(value))
         shutil.copyfile(context / 'cert.pem', self.project / 'cert.pem')
-        environment = {'CODEX_CONTAINER_NETWORK': 'provider',
-                       'CODEX_CONTAINER_NETWORK_POLICY': str(policy_file),
-                       'CODEX_CONTAINER_NETWORK_PROFILE': 'controlled-test',
-                       'CODEX_CONTAINER_EGRESS_IMAGE': fixture_id}
+        environment = {'HULL_JADE_NETWORK': 'provider',
+                       'HULL_JADE_NETWORK_POLICY': str(policy_file),
+                       'HULL_JADE_NETWORK_PROFILE': 'controlled-test',
+                       'HULL_JADE_EGRESS_IMAGE': fixture_id}
         import sys
         sys.path.insert(0, str(ROOT / 'network'))
         from policy import revision
@@ -279,7 +279,7 @@ class NetworkRuntime(unittest.TestCase):
                                ('controlled-api', 'api.openai.com'),
                                ('controlled-account', 'auth.openai.com,chatgpt.com,developers.openai.com')):
             result = self.shell('python3 binding.py ' + hosts + '\n', **(environment | {
-                'CODEX_CONTAINER_NETWORK_PROFILE': profile}))
+                'HULL_JADE_NETWORK_PROFILE': profile}))
             self.assert_success(result)
             self.assertIn('tls-destination-binding-ok', result.stdout)
         # N21: hosts removed from the account inventory are policy denials, even
@@ -294,7 +294,7 @@ for host in ('ab.chatgpt.com', 'platform.openai.com'):
     connection.close()
 print('removed-account-hosts-denied')
 PY
-""", **(environment | {'CODEX_CONTAINER_NETWORK_PROFILE': 'controlled-account'}))
+""", **(environment | {'HULL_JADE_NETWORK_PROFILE': 'controlled-account'}))
         self.assert_success(result)
         self.assertIn('removed-account-hosts-denied', result.stdout)
         self.assertIn('policy-denied', result.stderr)
@@ -306,7 +306,7 @@ PY
         for profile, hosts in (('controlled-api-docs', 'api.openai.com,developers.openai.com'),
                                ('controlled-account', 'auth.openai.com,chatgpt.com,developers.openai.com')):
             result = self.shell('python3 binding.py ' + hosts + '\n', **(environment | {
-                'CODEX_CONTAINER_NETWORK_PROFILE': profile}))
+                'HULL_JADE_NETWORK_PROFILE': profile}))
             self.assert_success(result)
             self.assertIn('tls-destination-binding-ok', result.stdout)
         denial = """python3 - <<'PY'
@@ -325,17 +325,17 @@ PY
         for profile, hosts in (('controlled-api', ('developers.openai.com',)),
                                ('controlled-account', ('mcp.example.com', 'ab.chatgpt.com')),
                                ('controlled-api-docs', ('mcp.example.com', 'chatgpt.com'))):
-            result = self.shell(denial % (hosts,), **(environment | {'CODEX_CONTAINER_NETWORK_PROFILE': profile}))
+            result = self.shell(denial % (hosts,), **(environment | {'HULL_JADE_NETWORK_PROFILE': profile}))
             self.assert_success(result)
             self.assertIn('hosts-denied', result.stdout)
             self.assertIn('policy-denied', result.stderr)
             self.assertIn(hosts[0], result.stderr)
 
-    @unittest.skipUnless(os.environ.get('SANDBOX_EXTERNAL_TESTS') == '1',
-                         'contacts developers.openai.com; set SANDBOX_EXTERNAL_TESTS=1')
+    @unittest.skipUnless(os.environ.get('HULL_EXTERNAL_TESTS') == '1',
+                         'contacts developers.openai.com; set HULL_EXTERNAL_TESTS=1')
     def test_real_documentation_mcp_through_the_production_proxy(self):
         # Credential-free: `codex mcp list` probes the server without a model call.
-        proxy_tag = 'localhost/codex-egress-test-' + uuid.uuid4().hex
+        proxy_tag = 'localhost/hull-jade-egress-test-' + uuid.uuid4().hex
         self.addCleanup(self.podman, 'rmi', '--force', proxy_tag)
         self.podman('build', '--pull=never', '--tag', proxy_tag, '--file',
                     str(ROOT / 'network/Containerfile'), str(ROOT / 'network'))
@@ -348,12 +348,12 @@ PY
         state.chmod(0o700)
         (state / '.codex/config.toml').write_text(
             '[mcp_servers.openaiDeveloperDocs]\nurl = "https://developers.openai.com/mcp"\n')
-        environment = {'CODEX_CONTAINER_NETWORK': 'provider', 'CODEX_CONTAINER_NETWORK_POLICY': str(policy_file),
-                       'CODEX_CONTAINER_EGRESS_IMAGE': proxy_id, 'CODEX_CONTAINER_STATE_DIR': str(state)}
+        environment = {'HULL_JADE_NETWORK': 'provider', 'HULL_JADE_NETWORK_POLICY': str(policy_file),
+                       'HULL_JADE_EGRESS_IMAGE': proxy_id, 'HULL_JADE_STATE_DIR': str(state)}
         results = {}
         for profile in ('openai-account', 'openai-api'):
             result = self.shell('codex mcp list </dev/null || true\n',
-                                **(environment | {'CODEX_CONTAINER_NETWORK_PROFILE': profile}))
+                                **(environment | {'HULL_JADE_NETWORK_PROFILE': profile}))
             self.assert_success(result)
             results[profile] = result
             print(f'documentation MCP under {profile}:', result.stdout.strip().splitlines()[-1:],
@@ -366,7 +366,7 @@ PY
         context, environment = self.provider_fixture()
         # An unrelated container with the same role label must survive cleanup.
         foreign = self.podman('create', '--network=none', '--label',
-            'io.codex-container.egress=unrelated-fixture', '--volume',
+            'io.hull-jade.egress=unrelated-fixture', '--volume',
             f'{self.base}:/unrelated:ro', '--entrypoint', '/bin/true', IMAGE)
         self.addCleanup(self.podman, 'rm', '--force', '--ignore', foreign)
         result = self.shell("""test "$HTTP_PROXY" = http://127.0.0.1:18080
@@ -407,14 +407,14 @@ PY
         self.assertFalse(list(self.runtime.iterdir()), 'session transport/configuration leaked')
         self.assertIn('policy-denied', result.stderr)
         self.assertNotIn('fixture-secret-token', result.stderr)
-        ca_result = self.shell("""test "$SSL_CERT_FILE" = /codex-home/ca/bundle.pem
+        ca_result = self.shell("""test "$SSL_CERT_FILE" = /hull-home/ca/bundle.pem
 test "$REQUESTS_CA_BUNDLE" = "$SSL_CERT_FILE"
 test "$CURL_CA_BUNDLE" = "$SSL_CERT_FILE"
 test "$NODE_EXTRA_CA_CERTS" = "$SSL_CERT_FILE"
 test ! -w "$SSL_CERT_FILE"
 test "$(curl --fail --silent --show-error --max-time 10 https://localhost.localdomain:8443/)" = controlled-production-proxy-ok
-""", **environment, CODEX_CONTAINER_TRUST_HOST_CA='1',
-            CODEX_CONTAINER_CA_BUNDLE=str(context / 'cert.pem'))
+""", **environment, HULL_JADE_TRUST_HOST_CA='1',
+            HULL_JADE_CA_BUNDLE=str(context / 'cert.pem'))
         self.assert_success(ca_result)
         self.assertEqual((self.base / 'state/ca').stat().st_mode & 0o777, 0o700)
         self.assertEqual((self.base / 'state/ca').stat().st_uid, os.getuid())
@@ -442,8 +442,8 @@ sys.exit(37)
         tag = 'localhost/codex-invocation-test-' + uuid.uuid4().hex
         self.addCleanup(self.podman, 'rmi', '--force', tag)
         self.podman('build', '--pull=never', '--tag', tag, str(context))
-        for state in ('', self.env['CODEX_CONTAINER_STATE_DIR']):
-            environment = self.env | {'CODEX_CONTAINER_STATE_DIR': state, 'CODEX_CONTAINER_IMAGE': tag}
+        for state in ('', self.env['HULL_JADE_STATE_DIR']):
+            environment = self.env | {'HULL_JADE_STATE_DIR': state, 'HULL_JADE_IMAGE': tag}
             self.ensure_qualification(environment)
             arguments = ['-p', 'space value', '', '--help']
             try:
@@ -484,22 +484,22 @@ sys.exit(37)
 
     def test_cli_permission_modes_api_key_and_optional_controls_both_state_modes(self):
         _, environment = self.provider_fixture()
-        for state in ('', self.env['CODEX_CONTAINER_STATE_DIR']):
-            values = self.env | environment | {'CODEX_CONTAINER_STATE_DIR': state,
+        for state in ('', self.env['HULL_JADE_STATE_DIR']):
+            values = self.env | environment | {'HULL_JADE_STATE_DIR': state,
                                                'OPENAI_API_KEY': 'synthetic-not-a-real-key'}
             # The key reaches only the exact API profile; shell mode gets no -c overrides.
             for profile, check in (('controlled-test', 'test -z "${OPENAI_API_KEY+x}"'),
                                    ('openai-api', 'test "$OPENAI_API_KEY" = synthetic-not-a-real-key')):
                 with self.subTest(state=state, profile=profile):
                     result = self.shell(check + '\n', **(environment | {
-                        'CODEX_CONTAINER_STATE_DIR': state, 'CODEX_CONTAINER_NETWORK_PROFILE': profile,
+                        'HULL_JADE_STATE_DIR': state, 'HULL_JADE_NETWORK_PROFILE': profile,
                         'OPENAI_API_KEY': 'synthetic-not-a-real-key'}))
                     self.assert_success(result)
             for flags, yolo in ((['--version'], '0'), (['--dangerously-bypass-approvals-and-sandbox', '--version'], '0'),
                                 (['--version'], '1')):
                 with self.subTest(state=state, flags=flags, yolo=yolo):
                     result = subprocess.run([str(self.wrapper), *flags], cwd=self.project,
-                                            env=values | {'CODEX_YOLO': yolo}, input='',
+                                            env=values | {'HULL_JADE_YOLO': yolo}, input='',
                                             text=True, capture_output=True, timeout=30)
                     self.assert_success(result)
                     self.assertIn('codex-cli 0.169.0', result.stdout)
@@ -515,12 +515,12 @@ sys.exit(37)
                     'wire_api="responses"}')
         arguments = ['exec', '--skip-git-repo-check', '-c', 'model_provider=fixture', '-c', provider,
                      '-m', 'fixture-model', 'fixture-tool-operation']
-        for state in ('', self.env['CODEX_CONTAINER_STATE_DIR']):
+        for state in ('', self.env['HULL_JADE_STATE_DIR']):
             with self.subTest(state=state):
                 sentinel = self.project / 'codex-tool-sentinel'
                 sentinel.unlink(missing_ok=True)
-                values = environment | {'CODEX_CONTAINER_STATE_DIR': state, 'CODEX_CONTAINER_TRUST_HOST_CA': '1',
-                                        'CODEX_CONTAINER_CA_BUNDLE': str(context / 'cert.pem')}
+                values = environment | {'HULL_JADE_STATE_DIR': state, 'HULL_JADE_TRUST_HOST_CA': '1',
+                                        'HULL_JADE_CA_BUNDLE': str(context / 'cert.pem')}
                 self.ensure_qualification(values)
                 result = subprocess.run([str(self.wrapper), *arguments], cwd=self.project, env=self.env | values,
                                         input='', text=True, capture_output=True, timeout=60)
@@ -540,9 +540,9 @@ grep -q 'NETLINK_ROUTE socket: Operation not permitted' bwrap.out && echo bwrap-
 grep -q 'requires bubblewrap' landlock.out && echo landlock-refused
 test ! -e inner-default && test ! -e inner-landlock && echo no-command-ran
 """
-        for state in ('', self.env['CODEX_CONTAINER_STATE_DIR']):
+        for state in ('', self.env['HULL_JADE_STATE_DIR']):
             with self.subTest(state=state):
-                result = self.shell(script, CODEX_CONTAINER_STATE_DIR=state)
+                result = self.shell(script, HULL_JADE_STATE_DIR=state)
                 self.assert_success(result)
                 for marker in ('bwrap-netlink-denied', 'landlock-refused', 'no-command-ran'):
                     self.assertIn(marker, result.stdout)
