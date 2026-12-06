@@ -1,5 +1,136 @@
 # Validation record
 
+## Codex CLI 0.173.0 and OpenSpec 2.3.0 image pins (2026-12-06)
+
+Change: `openspec/changes/pin-codex-0-173-0/`. Selects the newest stable npm
+releases at least 72 hours old at the 2026-12-06 check (verified via
+`npm view ... time --json` at `2026-12-06T03:27:16Z` and rechecked at
+`2026-12-06T08:53:03Z`; 72-hour cutoff `2026-12-03T08:53Z`):
+
+- `@openai/codex@0.173.0`: published `2026-12-02T02:23:00.683Z` (~102.5 h old
+  at `08:53Z`; `0.174.0` at `2026-12-04T02:12:08.941Z` is ~54.7 h old, below
+  the 72-hour window).
+- `@fission-ai/openspec@2.3.0`: published `2026-12-02T23:50:10.174Z` (~81.0 h
+  old at `08:53Z`).
+
+The base image digest is unchanged:
+`docker.io/library/node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da`
+(Node.js `v22.23.4`, satisfying OpenSpec's `>= 22.20.0` requirement, and Python
+`3.11.2`). No shared launcher file, `agent/launcher.sh`, or rendered doc
+changed.
+
+| Image | Image ID | Reported Codex CLI | Reported OpenSpec |
+| --- | --- | --- | --- |
+| Baseline (`localhost/hull-jade:latest` in fresh session engine) | Absent (no local `:latest` to tag `:previous`; host images untouched) | — (pinned `0.169.0`) | — (pinned `2.0.0`) |
+| Updated (`linux/arm64`) | `c8411426de1b27126b0e9cdfe92f7d34e960051f3922cecb46f4883d236c1b13` | `codex-cli 0.173.0` | `2.3.0` |
+
+Environment: Apple Silicon `hull` Podman Machine (Fedora 45, `aarch64`),
+unrestricted session calling rootless Podman `6.2.0` (`netavark`, `cgroupfs`
+inside the session engine). Because caller UID is `501` while
+`/run/user/1000/podman/podman.sock` inside the engine is owned by UID `1000`,
+`./hull-jade.sh --hull-build` (`HULL_JADE_NETWORK=unrestricted
+HULL_JADE_MAINTENANCE=1`) and real-engine suites ran with `--userns=keep-id
+--user 1000:1000`, disposable native Podman volumes, and a private `0700` tmpfs.
+The wrapper build recorded `build-inputs-hash`
+`56e25a2f6f99cb9c1b9f026ec59030c05cdb329f85de33580d388c58e910ddb7`. Both Debian
+`URIs:` use `https://` and `/tmp/apt-bootstrap-ca.pem` is absent. Support images
+reused cached layers: `localhost/hull-jade-guard-toolchain:development`
+(`17def7afeae7...`) and `localhost/hull-jade-egress:local` (`c6cadce3fdd5...`).
+
+### Controls (`--strict-config`), endpoint inventory, and documentation MCP
+
+- **CLI flags:** `codex --yolo --version` and `codex --no-daemon --version` both
+  exited 0 reporting `codex-cli 0.173.0`.
+- **`codex exec --strict-config`:** all 10 provider overrides
+  (`check_for_update_on_startup=false`, `analytics.enabled=false`,
+  `feedback.enabled=false`, `otel.exporter="none"`, `otel.trace_exporter="none"`,
+  `otel.metrics_exporter="none"`, `features.apps=false`, `features.plugins=false`,
+  `features.remote_plugin=false`, `features.plugin_discovery_prefetch=false`)
+  plus `sandbox_mode="danger-full-access"` were accepted both via `config.toml`
+  and via `-c` flags (effective `sandbox: danger-full-access`, default model
+  `gpt-6.2-sol`). Negative check `bogus_key_xyz = true` exited 1 with
+  `unknown configuration field 'bogus_key_xyz'`.
+- **Feature-flag observations (`codex features list`, informational for future hardening):**
+  - `plugin_discovery_prefetch` is now marked `removed` (`false`), still accepted
+    silently by `--strict-config`.
+  - `features.daemon_updates = false` (`stable`, default `true`) is accepted by
+    `--strict-config`; intentionally left out of `agent/launcher.sh` in this pure
+    pin bump because restricted sessions already run with `--no-daemon`.
+  - `apps`, `plugins`, and `remote_plugin` remain `stable` (`true`) and stay
+    disabled by the wrapper's `-c` overrides.
+- **Static HTTPS URL diff (`0.169.0` vs `0.173.0`, 8 large binaries each):**
+  - `0.169.0`: 15 distinct OpenAI/ChatGPT hosts (`128` literal URLs).
+  - `0.173.0`: 15 distinct OpenAI/ChatGPT hosts (`137` literal URLs).
+  - **Added hosts:** none. **Removed hosts:** none.
+  - All 15 hosts: `ab.chatgpt.com`, `api.openai.com`, `auth.openai.com`,
+    `chatgpt.com`, `codex-cloud-backend.chatgpt.com`, `community.openai.com`,
+    `developers.openai.com`, `gov.api.openai.com`, `gov.chatgpt.com`,
+    `help.openai.com`, `learn.chatgpt.com`, `openai.com`,
+    `persistent.oaistatic.com`, `platform.openai.com`, `www.openai.com`.
+  - Required hosts are unchanged (`api.openai.com:443`, `auth.openai.com:443`,
+    `chatgpt.com:443`, `developers.openai.com:443`); policy revision stays
+    `openai-2026-11-11-v1` (`skip_specs: true`).
+- **Documentation MCP (`openaiDeveloperDocs`) and untrusted workspace:**
+  - From an untrusted directory (`/work/untrusted`), `codex mcp add
+    openaiDeveloperDocs --url https://developers.openai.com/mcp` exited 0 and
+    `codex mcp list` listed it `enabled`.
+  - Under the loopback logging proxy (`--network=none`), `codex exec` with the
+    10 provider `-c` overrides and a dummy `OPENAI_API_KEY` attempted only
+    `developers.openai.com:443` (3 CONNECTs) and `api.openai.com:443` (11
+    CONNECTs).
+  - Through the real production proxy (`HULL_EXTERNAL_TESTS=1`),
+    `test_real_documentation_mcp_through_the_production_proxy` passed:
+    `developers.openai.com/mcp` was admitted under `openai-account` (`not
+    denied`) and denied under `openai-api` (`denied`).
+- **Dummy-key logging-proxy run (no MCP):** with the 10 provider `-c` overrides
+  and dummy `OPENAI_API_KEY`, `codex exec` attempted **12 CONNECTs**, all
+  strictly to `api.openai.com:443` and zero to any other host.
+
+### Offline OpenSpec 2.3.0 round trip
+
+Inside `localhost/hull-jade:latest` (`--network=none --read-only --cap-drop=all
+--security-opt=no-new-privileges`), `openspec init --scope project --tools none`,
+`openspec new change roundtrip-check` (with `skip_specs: true`),
+`openspec validate --all --strict --json`, and `openspec list --json` all passed
+offline without creating `/hull-home/.agents`.
+
+### Upstream behavior notes
+
+- **OpenSpec `2.1+` default global scope:** `openspec init` defaults to
+  `~/.agents/skills/`, which sits on the ephemeral `/hull-home` tmpfs in
+  shared-state mode (only `.codex` persists). Pass `--scope project` inside
+  `hull-jade` sessions and decline global migration during `openspec update`.
+- **Legacy model removal:** Codex `0.173.0` removes older GPT-5.6 Sol/Terra
+  variants from default availability (mapping legacy threads forward; default is
+  now `gpt-6.2-sol`).
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| Baseline (unchanged tree, private `0700` scratch): `test_image_pins`, `test_reference_copy`, `test_alignment`, `test_agent_profile`, `test_wrapper`, `test_setup_wrapper` | 85 ran: 72 passed, 13 failed (`RestrictedTests` `status=ineligible` because fake engine advertises `amd64` on `aarch64`, matching `hull-ref-1` baseline). |
+| `tests.test_image_pins` (updated pins) | 9 passed in 0.082 s (all mutation tests rejected). |
+| Post-change host unit shard (15 modules, private `0700` scratch) | 213 ran: 205 passed, 14 failure entries across 8 methods (the 13 baseline `RestrictedTests` + `test_trusted_paths_and_immutable_snapshot` `native bootstrap architecture mismatch`, all preexisting `amd64`-fixture-on-`arm64` findings). |
+| Real-engine `test_network_runtime.py` (`uid 1000:1000`) | Parallel run: 10 ran, 8 passed (including `test_actual_codex_shell_tool_with_synthetic_responses_api` with Codex `0.173.0`, `test_codex_native_sandbox_fails_closed_under_the_guard`, `test_documentation_mcp_host_only_with_account_and_api_docs`; `policy=openai-2026-11-11-v1` digest `ca48fc73...`), 1 skipped (`HULL_EXTERNAL_TESTS=1`), 1 subtest timeout at 30 s under concurrent engine load. **Solo rerun (`HULL_EXTERNAL_TESTS=1`): both `test_cli_permission_modes_api_key_and_optional_controls_both_state_modes` and `test_real_documentation_mcp_through_the_production_proxy` passed (2/2 OK in 105.2 s) -> 10/10 passed.** |
+| Real-engine `test_qualification.py` (`uid 1000:1000`) | **54 passed, 0 failed** in 104.3 s. |
+| Real-engine `test_runtime.py` (`CODEX_RUNTIME_TESTS=1`, `uid 1000:1000`) | 17 ran: **16 passed**, 1 skipped (`SessionEngineTests`: no nested `hull-jade-engine:latest`), 1 failed (`test_tools_and_codex_sandbox_without_capabilities`: Codex `0.173.0`'s own sandbox printed `CODEX_SANDBOX_RAN` and `CODEX_SANDBOX_WRITE_DENIED`, while bare `bwrap --proc /proc --unshare-all` hit `Can't mount proc on /newroot/proc: Operation not permitted` inside the nested session engine). |
+| Real-engine `test_setup_runtime.py` (`uid 1000:1000`) | 2 ran: 1 passed (`test_unrestricted_fresh_setup_and_shell`), 1 failed (`test_fresh_provider_new_terminal_rerun_offline_and_failed_update` stopped at expected nested-engine limitation: `the qualification container engine did not answer as a rootless engine`). |
+| Real-engine `test_guard.py` (`HULL_GUARD_TESTS=1`, `uid 1000:1000`) | 26 ran: 23 passed, 1 skipped (`--guard-idle`), 2 preexisting environment/arch failures (`AF_VSOCK` `EPERM` in unguarded control; x86_64 syscall 41 returning `EFAULT` on `aarch64`). |
+| `legacy-names.py`, `bash -n`, `git diff --check`, `openspec validate pin-codex-0-173-0 --strict` | Passed (exit 0). |
+| `bash ../hull-core/tools/shellcheck.sh .` | 1 preexisting warning in untouched `launcher/core.sh:1381` (`SC2154`); 0 new findings. |
+
+### Operator smoke test (2026-12-06)
+
+The operator refreshed `hull-jade` on the Apple Silicon host and reported that a
+live smoke test with the updated image succeeded.
+
+### Follow-up
+
+- Run `hull-jade --hull-setup` (or `--hull-qualify`) on any remaining hosts after pulling `main`.
+- Run operator authenticated checks where not yet covered (ChatGPT device-code token refresh and real `OPENAI_API_KEY`).
+- On native Linux/WSL `x86_64`, rerun `--setup-runtime`, `--guard`, and `test_tools_and_codex_sandbox_without_capabilities` outside a nested session engine.
+- Consider Codex `0.174.0` and `-c features.daemon_updates=false` in a future change once `0.174.0` clears the 72-hour rule.
+
 ## Adoption of `hull-ref-1` (2026-12-05)
 
 Adopted `sandbox-ref-58` through `hull-ref-1`, commit `e4a84058fdcea5df4059d3fb49b1bbb5c6efb9dd`, and renamed the wrapper to `hull-jade` (workspace change `rename-to-hull`). The propagation tool updated the changed shared files and moved the manifest to `hull-ref-1` with the `hull-core` sibling. The README and six guides match the tag's rendered output with the new profile, which declares the Codex CLI harness.
