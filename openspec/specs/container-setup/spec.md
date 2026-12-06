@@ -347,38 +347,28 @@ Setup SHALL install the agent profile and its provider policy file together with
 - **WHEN** setup restores a previous installation after a failed update
 - **THEN** the restored profile, policy, code and qualification report belong to the same installation
 
-### Requirement: Provider residual exfiltration acknowledgement
-Setup SHALL require explicit acknowledgement on first use of each of `provider` and `mirror` in a protected installation and SHALL reuse that acknowledgement across both commands. The provider notice SHALL describe data sent to its allowed hosts with foreign credentials. The mirror notice SHALL explain visibility of permitted request paths and timing to upstreams.
+### Requirement: Provider setup summary
+When setup selects provider networking, both workflows SHALL name the effective protected profile in the setup plan without asking for or recording a provider acknowledgement.
 
-#### Scenario: Operator acknowledges the notice
-- **WHEN** either workflow selects provider without a valid acknowledgement
-- **THEN** it shows the provider notice before any authentication question and requires an explicit yes to continue
-- **AND** acceptance is recorded as protected setup state distinct from launch authority
+#### Scenario: New installation or refresh
+- **WHEN** setup selects a default, explicit or saved provider profile
+- **THEN** the operator sees the profile used for remote inference during normal plan review
+- **AND** setup proceeds without a separate provider consent question
 
-#### Scenario: Repeat use or switch
-- **WHEN** setup selects a mode with a valid acknowledgement recorded by either workflow
-- **THEN** it skips the notice and question for that mode
-- **AND** acceptance of one mode does not cover the other
+### Requirement: Mirror upstream visibility acknowledgement
+On first use of mirror mode both workflows SHALL explain upstream visibility of request paths and timing and require explicit acceptance. They SHALL share the protected record across reruns and release changes, including records that also contain a legacy provider entry.
 
-#### Scenario: Operator declines the notice
-- **WHEN** the user declines the provider notice
-- **THEN** basic setup stops before installation preparation, and advanced setup returns to network selection
-- **AND** setup records no acceptance and chooses no substitute mode automatically
+#### Scenario: First use or legacy provider-only record
+- **WHEN** mirror mode is selected without a stored mirror acceptance
+- **THEN** setup asks the mirror question and records acceptance only after an explicit yes
 
-#### Scenario: Rerun or non-provider mode
-- **WHEN** setup reruns with an earlier saved provider or mirror selection and no acknowledgement
-- **THEN** the saved preference does not imply acceptance
-- **AND** setup shows neither notice for an offline or unrestricted selection
+#### Scenario: Operator declines
+- **WHEN** the operator declines the first mirror acknowledgement
+- **THEN** basic setup stops before preparation and advanced setup returns to network selection
 
-#### Scenario: Operator declines the mirror notice
-- **WHEN** the user declines the mirror notice
-- **THEN** basic setup stops before installation preparation, and advanced setup returns to network selection
-- **AND** neither workflow records mirror acceptance or selects another mode automatically
-
-#### Scenario: Operator acknowledges the mirror notice
-- **WHEN** either workflow selects mirror without a valid acknowledgement
-- **THEN** it explains what upstreams can observe and requires an explicit yes before proceeding
-- **AND** it records the acceptance for mirror independently of provider
+#### Scenario: Existing mirror record
+- **WHEN** either workflow already recorded mirror acceptance
+- **THEN** setup skips the mirror question
 
 ### Requirement: Setup collects agent resource budgets and session lifetime
 Both workflows SHALL validate the budget answers using the launcher's rules and reprompt after an invalid answer. Advanced setup SHALL also ask for session lifetime and offer any saved budget and lifetime values. Basic setup SHALL use the normal lifetime default for the installation without asking. The plan SHALL show all four effective settings.

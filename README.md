@@ -96,7 +96,7 @@ Restricted modes never fall back to `unrestricted` automatically.
 | `account` | `hull-jade login --device-auth` | `auth.openai.com`, `chatgpt.com`, `developers.openai.com` |
 | `api` | export `OPENAI_API_KEY` (Windows: `$env:OPENAI_API_KEY`) | `api.openai.com` |
 
-> **Provider mode limit (residual exfiltration):** destination and TLS SNI binding cannot distinguish your credentials from attacker-supplied ones, so any allowed host listed above can receive workspace data sent with a foreign API key or account. Neither this disclosure nor reducing allowed hosts removes that channel; only `offline` mode starts without any external channel.
+Remote inference sends prompts and selected context to the configured provider. Offline and mirror modes cannot reach a hosted model. See the [network contract](docs/network-contract.md#remote-inference-and-data-confidentiality).
 
 ## Codex Notes
 
@@ -130,9 +130,6 @@ project's OpenSpec skills from Codex as `$openspec-*`.
   To opt into the extension, set `HULL_JADE_NETWORK_PROFILE=openai-api-docs`.
   Managed launches qualify the selected profile as needed. For a manually
   prepared installation, run `--hull-qualify` with the same profile first.
-- With `openai-api-docs`, both `api.openai.com` and `developers.openai.com`
-  can receive workspace data sent with a foreign API key, as the residual
-  exfiltration limit above describes.
 - ChatGPT browser sign-in needs a callback on `localhost:1455` that the host
   browser cannot reach, and no port is published. Use
   `hull-jade login --device-auth`, after enabling device code sign-in in
@@ -237,4 +234,4 @@ itself inside a session, because the image root is read-only.
 
 **Contracts & maintainers:** [Setup reference](docs/setup.md) · [Network contract](docs/network-contract.md) · [Validation record](docs/validation.md)
 
-Shared components and user guides adopted from `hull-core` `hull-ref-1`.
+Shared components and user guides adopted from `hull-core` `hull-ref-2`.

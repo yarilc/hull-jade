@@ -1,7 +1,7 @@
 # Interactive sandbox setup
 
 The durable contract is [container-setup](../openspec/specs/container-setup/spec.md).
-It is copied unchanged from `hull-core` at tag `hull-ref-1`
+It is copied unchanged from `hull-core` at tag `hull-ref-2`
 (`setup/`); Codex values come from `agent/profile.json`. The archived change
 `openspec/changes/archive/<date>-add-container-setup/` retains the design, tasks
 and delta specifications.
@@ -158,23 +158,9 @@ Host/authority, shared-service routing and provider forwarding remain opaque;
 this does not guarantee exclusive access to OpenAI applications. Allowed
 services can still receive session data.
 
-On first use of provider mode in a protected installation, setup prints a
-residual-exfiltration notice listing the hosts of each profile
-(`account: auth.openai.com, chatgpt.com, developers.openai.com`;
-`api: api.openai.com`) and asks `Acknowledge that allowed provider hosts can
-receive data sent with foreign credentials? (yes/no)`. Destination binding
-cannot tell your credentials from attacker-supplied ones, so a prompt-injected
-agent can send workspace data to an allowed host with a foreign API key or
-account. Answering `no` stops basic setup before installation preparation and
-returns advanced setup to the network-mode question; no other mode is chosen
-for you. Acceptance is recorded independently for `provider` and `mirror` in
-`<installation>/network-acknowledgements.json` under the protected installation
-root, outside release directories, and reused by both `--hull-setup` and
-`--hull-advanced-setup` across reruns, upgrades and release rollbacks.
-Existing installations without that record prompt once on the next provider or
-mirror selection. The managed launcher neither reads that record for admission
-nor treats it as an environment override. Only offline mode removes this
-channel; see [Limits](network-contract.md#limits).
+The setup plan names the provider profile used for remote inference.
+For the destinations allowed by each profile, see the README. Scripts that drive
+the setup prompts should omit the former provider acknowledgement answer.
 
 The candidate image and protected release must both implement
 `tls-clienthello-sni-v2`; missing/old enforcement identity fails readiness before
@@ -763,7 +749,7 @@ The `container-setup` requirement coverage is:
 | Basic setup questions and defaults | Basic PTY tests for default budgets, CA opt-in, Codex `provider`/`account`/`HULL_JADE_YOLO`, skipped advanced/login prompts and machine-path prompts |
 | Dedicated interactive setup invocation | PTY early-dispatch, mixed-argument/pipeline rejection and help precedence tests for both `--hull-setup` and `--hull-advanced-setup` |
 | Workflow questionnaire with explicit defaults | Basic and advanced default/retry/conflict PTY checks; saved-choice rerun; real provider/offline/unrestricted paths |
-| Provider residual exfiltration acknowledgement | First-use persistence in `network-acknowledgements.json`, independent `provider`/`mirror` tracking, reuse across both commands and failed refresh |
+| Provider setup summary | The setup plan names the effective provider profile. |
 | Setup without a launch service offers only unrestricted networking | Basic missing-service stop without fallback; advanced probe order, user-manager unit tests, confirmed/declined/saved-offline questionnaires and failing-`systemctl` PTY run |
 | Optional authority requires deliberate selection | Advanced questionnaire without delegation; basic Codex YOLO enablement; separate service confirmation; saved worktree/TTY checks |
 | Saved delegation preferences are migrated | Schema 2 preferences with delegation migrated by setup with a notice; managed launches refused until then |
