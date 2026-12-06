@@ -18,8 +18,20 @@ The checks ran in a Claude Code session on Linux aarch64 with independent Haiku 
 ### Follow-up after closure
 
 - On WSL or the native Linux host, from `hull-core`: `bash tools/adoption-run.sh ../hull-jade sandbox-ref-58 hull-ref-1`: pending.
-- On Apple Silicon, the Darwin dispatch checklist of `docs/macos.md` and a first `--hull-setup`: pending.
+- On Apple Silicon, a first `--hull-setup` and a session: passed on 2026-12-06 (see the live session below). The rest of the host-side checklist of `docs/macos.md` is pending: refusal while `podman-machine-default` runs, machine auto-stop after the last session, abrupt-kill recovery, the sizing replacement prompt, host CA trust, and `offline` and `mirror` qualification.
 - On Windows PowerShell 5.1, `tools/windows-validate.ps1` from `hull-core` and a first `--hull-install`: pending.
+
+### Live session after closure (2026-12-06, read-only report written by the Codex session itself)
+
+The session ran on the dedicated `hull` Podman Machine (Fedora 45, kernel `7.2.11-300.fc45.aarch64`, rootless `libkrun`) on Apple Silicon, created by the first `--hull-setup` after the rename. Up to three wrapper sessions shared it at once.
+
+| Check | Result |
+| --- | --- |
+| Session | `hull-jade` session `sandboxes-1` (`2bbb6a7ae29d`), started 00:35 UTC on Linux arm64, running Codex CLI 0.169.0 and OpenSpec 2.0.0 in provider mode, with the approval bypass (`--yolo`). |
+| Isolation and budgets | Hull guard active, read-only root, workspace writable through VirtioFS, and cgroup budgets of 4 CPUs, 6 GiB and 1024 processes. |
+| Private engine | The rootless Podman 6.2.0 engine answered, holding the Rocky Linux 9 toolchain image and no child container. |
+| Mirror selection | No `npm_config_registry`: the workspace still had `.sandbox-mirrors.json`, which the hull launchers ignore. It was renamed to `.hull-mirrors.json` for later sessions. |
+
 ## Adoption of `sandbox-ref-58` (2026-12-05)
 
 Adopted `sandbox-container` tag `sandbox-ref-58` at
