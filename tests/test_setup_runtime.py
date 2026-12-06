@@ -86,9 +86,7 @@ class SetupRuntime(unittest.TestCase):
     def answers(self, mode, ca=False):
         answers = [('Protected native installation directory', str(self.root)), ('Network mode', mode)]
         acknowledged = self.acknowledged_modes()
-        if mode == 'provider' and mode not in acknowledged:
-            answers += [('Acknowledge that allowed provider hosts', 'yes')]
-        elif mode == 'mirror' and mode not in acknowledged:
+        if mode == 'mirror' and mode not in acknowledged:
             answers += [('Acknowledge that approved mirror upstreams', 'yes')]
         # As in setup, only provider and unrestricted ask for an authentication method.
         if mode in ('provider', 'unrestricted'):
@@ -173,7 +171,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertIn('Sandbox: ready', output)
         self.assertIn('Authentication: pending', output)
         self.assertIn('Sandbox qualification: locally-qualified', output)
-        self.assertEqual(json.loads((self.root / 'network-acknowledgements.json').read_text()), ['provider'])
+        self.assertFalse((self.root / 'network-acknowledgements.json').exists())
         release = (self.root / 'current').resolve()
         reports = list((release / 'qualification').glob('*.json'))
         self.assertEqual(len(reports), 1)
@@ -227,7 +225,7 @@ class SetupRuntime(unittest.TestCase):
         code, output = self.setup_run('provider')
         self.assertEqual(code, 0, output)
         self.assertNotIn('Acknowledge that allowed provider hosts', output)
-        self.assertEqual(json.loads((self.root / 'network-acknowledgements.json').read_text()), ['provider'])
+        self.assertFalse((self.root / 'network-acknowledgements.json').exists())
         second = (self.root / 'current').resolve()
         self.assertNotEqual(release, second)
         self.assertEqual((second / 'network/bin/hull-egress-guard').read_bytes(), guard)

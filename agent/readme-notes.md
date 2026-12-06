@@ -30,9 +30,6 @@ project's OpenSpec skills from Codex as `$openspec-*`.
   To opt into the extension, set `HULL_JADE_NETWORK_PROFILE=openai-api-docs`.
   Managed launches qualify the selected profile as needed. For a manually
   prepared installation, run `--hull-qualify` with the same profile first.
-- With `openai-api-docs`, both `api.openai.com` and `developers.openai.com`
-  can receive workspace data sent with a foreign API key, as the residual
-  exfiltration limit above describes.
 - ChatGPT browser sign-in needs a callback on `localhost:1455` that the host
   browser cannot reach, and no port is published. Use
   `hull-jade login --device-auth`, after enabling device code sign-in in

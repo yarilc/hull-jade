@@ -123,9 +123,7 @@ class SetupWrapperTests(unittest.TestCase):
         value = self.value | changes
         result = [('Protected native installation directory', value['installation']),
                   ('Network mode', value['network'])]
-        if value['network'] == 'provider':
-            result += [('Acknowledge that allowed provider hosts', 'yes')]
-        elif value['network'] == 'mirror':
+        if value['network'] == 'mirror':
             result += [('Acknowledge that approved mirror upstreams', 'yes')]
         # As in setup, only provider and unrestricted ask for an authentication method.
         if value['network'] in ('provider', 'unrestricted') and PROFILE.auth:
@@ -202,7 +200,7 @@ class SetupWrapperTests(unittest.TestCase):
         self.assertFalse(self.calls())
         self.assertEqual(list(self.home.iterdir()), [])
 
-    def test_basic_pty_reuses_acknowledgement_after_failed_refresh(self):
+    def test_basic_pty_never_acknowledges_provider_after_failed_refresh(self):
         release = self.release()
         root = release.parent.parent
         request = {'op': 'basic-refresh-failure', 'source': str(release)}
@@ -211,13 +209,13 @@ class SetupWrapperTests(unittest.TestCase):
         questions = [('Agent memory limit', ''), ('Agent CPU limit', ''),
                      ('Agent process limit', ''), ('Trust a host CA bundle', '')]
         for first in (True, False):
-            answers = ([(ack, 'yes')] if first else []) + questions
+            answers = questions
             code, output = pty_run(command, self.env, self.workspace, answers)
             self.assertEqual(code, 19, output)
-            self.assertEqual(ack in output, first, output)
+            self.assertNotIn(ack, output)
             self.assertIn('network: provider', output)
             self.assertIn('auth: ' + PROVIDER_METHOD, output)
-            self.assertIn('protected profile: openai-account', output)
+            self.assertIn('Remote inference uses the openai-account provider profile.', output)
             self.assertIn('yolo: True', output)
             self.assertIn('Injected refresh failure after selecting a candidate', output)
             self.assertNotIn('Apply this installation and authorize', output)
@@ -227,7 +225,7 @@ class SetupWrapperTests(unittest.TestCase):
             self.assertNotIn('Protected native installation directory', output)
             self.assertNotIn('CA bundle file', output)
             self.assertNotIn('Run Codex account login now?', output)
-            self.assertEqual(json.loads((root / 'network-acknowledgements.json').read_text()), ['provider'])
+            self.assertFalse((root / 'network-acknowledgements.json').exists())
             self.assertEqual((root / 'current').resolve(), release)
             self.assertEqual(list(release.parent.iterdir()), [release])
 
@@ -255,10 +253,10 @@ class SetupWrapperTests(unittest.TestCase):
         request = {'op': 'basic', 'ca_bundle': str(bundle)}
 
         code, output = pty_run(prefix + [json.dumps(request)], env, project,
-                               [(acknowledgement, 'yes'), *questions])
+                               questions)
         self.assertEqual(code, 0, output)
         self.assertIn('Loaded portable wrapper preferences', output)
-        self.assertIn('protected profile: openai-api', output)
+        self.assertIn('Remote inference uses the openai-api provider profile.', output)
         self.assertIn('Host CA trust (from Podman Machine setup): enabled.', output)
         self.assertNotIn('Trust a host CA bundle?', output)
         self.assertNotIn('CA bundle file', output)
