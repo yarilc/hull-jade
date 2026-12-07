@@ -31,7 +31,7 @@ ENGINE_IMAGE = os.environ.get('HULL_JADE_ENGINE_IMAGE', 'localhost/hull-jade-eng
 # A small local image the library copies into its store (pinned, already in the engine).
 SAMPLE = os.environ.get('HULL_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
                         'c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e')
-ENABLED = os.environ.get('CODEX_RUNTIME_TESTS') == '1'
+ENABLED = os.environ.get('HULL_RUNTIME_TESTS') == '1'
 
 
 def engine_budgets(env):
@@ -111,7 +111,7 @@ def terminal_shell(command, script, env, cwd, timeout=90):
         os.close(master)
 
 
-@unittest.skipUnless(ENABLED, 'set CODEX_RUNTIME_TESTS=1 for real rootless Podman checks')
+@unittest.skipUnless(ENABLED, 'set HULL_RUNTIME_TESTS=1 for real rootless Podman checks')
 class RuntimeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -666,7 +666,7 @@ echo toolchains-ok
 
 
 
-@unittest.skipUnless(ENABLED, 'set CODEX_RUNTIME_TESTS=1 for real rootless Podman checks')
+@unittest.skipUnless(ENABLED, 'set HULL_RUNTIME_TESTS=1 for real rootless Podman checks')
 class SessionEngineTests(unittest.TestCase):
     """The session container engine on a real rootless engine (session-container-engine)."""
 

@@ -69,7 +69,7 @@
 `test_network_feasibility.py`, `test_engine.py`, `test_toolchains.py`,
 `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_mirror_profiles.py`,
 `test_dependency_mirror.py`, `test_macos_launcher.py`, `guard_terminal_probe.py` and their fixtures) are copied unchanged from
-`hull-core` at tag `hull-ref-2`. Never edit them here and never add an
+`hull-core` at tag `hull-ref-3`. Never edit them here and never add an
 agent identifier (`codex`, `openai`) to them: fix a defect in `hull-core`
 first, then copy the files again and update the manifest in
 `tests/test_reference_copy.py`. Codex values come only from `agent/`, the
@@ -262,7 +262,7 @@ the default mode `tests/test_runtime.py`, and `--network-policy`, `--mux`,
 (shared `test_setup.py`) and `--setup-runtime` the real rootless acceptance
 modes. `--guard` and `--network` need the toolchain image
 `localhost/hull-jade-guard-toolchain:development`; see `network/README.md`. Real
-runtime checks require opt-in via `CODEX_RUNTIME_TESTS=1`, a built image, a
+runtime checks require opt-in via `HULL_RUNTIME_TESTS=1`, a built image, a
 same-host rootless service, and private host-visible `CODEX_TEST_ROOT`, or use
 `bash tests/run-runtime.sh` for disposable native Linux volume storage. Use a
 pseudo-terminal for interactive checks and pipes/files for nonterminal checks.

@@ -54,7 +54,7 @@ cleanup() { podman volume rm --force "$volume" >/dev/null; }
 trap cleanup EXIT
 native_root=$(podman volume inspect --format '{{.Mountpoint}}' "$volume")
 selection=(discover -s tests -p "$pattern" -v)
-runtime_environment=(--env CODEX_RUNTIME_TESTS=1 --env HULL_RUNTIME_TESTS=1)
+runtime_environment=(--env HULL_RUNTIME_TESTS=1 --env HULL_RUNTIME_TESTS=1)
 # Opt-in checks that contact a real external service (no credentials).
 [[ "${HULL_EXTERNAL_TESTS:-}" != 1 ]] || runtime_environment+=(--env HULL_EXTERNAL_TESTS=1)
 podman run --rm --interactive --userns=keep-id --user "$(id -u):$(id -g)" \
