@@ -235,4 +235,4 @@ itself inside a session, because the image root is read-only.
 
 **Contracts & maintainers:** [Setup reference](docs/setup.md) · [Network contract](docs/network-contract.md) · [Validation record](docs/validation.md)
 
-Shared components and user guides adopted from `hull-core` `hull-ref-8`.
+Shared components and user guides adopted from `hull-core` `hull-ref-9`.
