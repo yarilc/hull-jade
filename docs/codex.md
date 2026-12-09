@@ -93,20 +93,20 @@ keeps working here without that variable, with a warning.
 
 ## Image
 
-The image pins the `node:22-bookworm-slim` base by digest, Codex CLI by
-`CODEX_VERSION` and OpenSpec by `OPENSPEC_VERSION`; `tests/test_image_pins.py`
-rejects floating tags, `@latest` and version ranges. Codex cannot update
-itself inside a session, because the image root is read-only.
+The image pins the `node:22-bookworm-slim` base by digest and Codex CLI by
+`CODEX_VERSION`; `tests/test_image_pins.py` rejects floating tags, `@latest`
+and version ranges, and asserts that the image installs no OpenSpec CLI.
+OpenSpec comes from the operator-managed toolchain library instead. Codex
+cannot update itself inside a session, because the image root is read-only.
 
 ## Updating pinned image inputs
 
-1. Change `CODEX_VERSION`, `OPENSPEC_VERSION` or the base digest in
-   `Containerfile`; resolve a new digest with
-   `podman pull docker.io/library/node:22-bookworm-slim` and
+1. Change `CODEX_VERSION` or the base digest in `Containerfile`; resolve a new
+   digest with `podman pull docker.io/library/node:22-bookworm-slim` and
    `podman image inspect --format '{{.Digest}}'`.
 2. Rebuild explicitly with
    `HULL_JADE_NETWORK=unrestricted HULL_JADE_MAINTENANCE=1 ./hull-jade.sh --hull-build`.
-3. Check `codex --version` and `openspec --version` in the image, then rerun
-   `tests/test_image_pins.py` and the adoption checklist's runner modes.
-4. Record the tested versions, digest and results with the date in
+3. Check `codex --version` in the image and that `openspec` is absent, then
+   rerun `tests/test_image_pins.py` and the adoption checklist's runner modes.
+4. Record the tested version, digest and results with the date in
    `docs/validation.md`.

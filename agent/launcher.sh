@@ -31,13 +31,6 @@ AGENT_PROVIDER_ENV=()
 AGENT_UNSET_ENV=()
 AGENT_RESERVED_ENV=()
 
-agent_help() {
-    printf '  HULL_JADE_YOLO              enable Codex --yolo: 1, true or yes (case-insensitive)\n'
-    printf '                          (default: disabled; never applied in shell mode)\n'
-    printf '  OPENAI_API_KEY          forwarded by name only to provider sessions using\n'
-    printf '                          openai-api or openai-api-docs\n'
-}
-
 # Restricted sessions: Codex's own sandbox cannot start under the guard
 # (Bubblewrap needs Netlink), so the guard is the enforced boundary; a later
 # operator --sandbox or -c sandbox_mode remains an explicit choice. The shared

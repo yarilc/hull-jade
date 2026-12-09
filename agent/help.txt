@@ -1,0 +1,4 @@
+  HULL_JADE_YOLO              enable Codex --yolo: 1, true or yes (case-insensitive)
+                          (default: disabled; never applied in shell mode)
+  OPENAI_API_KEY          forwarded by name only to provider sessions using
+                          openai-api or openai-api-docs

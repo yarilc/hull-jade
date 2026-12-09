@@ -1,5 +1,44 @@
 # Validation record
 
+## Adoption of `hull-ref-13`: 2026-12-09
+
+Copied from `hull-core` tag `hull-ref-13` (commit `48971b7`): `launcher/core.sh`, `launcher/macos/entry.py`, `launcher/windows/core.ps1`, `network/control.py`, `network/mirror.py`, `network/mirror_policy.py`, `network/proxy.py`, `network/qualification_records.py`, `network/session.py`, `setup/common.py`, `setup/launch.py`, `setup/mirrors.py`, `setup/toolchains.py`, `tests/fake_podman.py`, `tests/fixtures/agent/launcher.sh`, `tests/fixtures/agent/profile.json`, `tests/fixtures/shell-agent/launcher.sh`, `tests/fixtures/shell-agent/profile.json`, `tests/sandbox_profile.py`, `tests/test_alignment.py`, `tests/test_dependency_mirror.py`, `tests/test_launcher.py`, `tests/test_macos_launcher.py`, `tests/test_mirror_profiles.py`, `tests/test_network_policy.py`, `tests/test_release_packaging.py`, `tests/test_session.py`, `tests/test_setup.py`, `tests/test_tls_proxy.py`, `tests/test_toolchains.py`, `tests/windows/shim_tests.ps1`, `network/hull-fetch`, `setup/acl.py`, `setup/family-paths.json`, `setup/netlog.py`, `tests/fixtures/agent/help.txt`, `tests/fixtures/agent/help/acl.txt`, `tests/fixtures/agent/help/main.txt`, `tests/fixtures/agent/help/mirror.txt`, `tests/fixtures/agent/help/netlog.txt`, `tests/fixtures/agent/help/toolchain.txt`, `tests/fixtures/shell-agent/help.txt`, `tests/fixtures/shell-agent/help/acl.txt`, `tests/fixtures/shell-agent/help/main.txt`, `tests/fixtures/shell-agent/help/mirror.txt`, `tests/fixtures/shell-agent/help/netlog.txt`, `tests/fixtures/shell-agent/help/toolchain.txt`, `tests/test_acl.py`, `tests/test_netlog.py`.
+The `tests/test_reference_copy.py` manifest moved to the tag. Checklist map: `tools/test-areas.json` sha256 `1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4`.
+
+Wrapper-owned migrations on `adopt-hull-ref-13`: the `agent_help` text moved verbatim to `agent/help.txt` and `help/` was rendered again; OpenSpec was removed from `Containerfile`, with `OPENSPEC_VERSION`, the `@fission-ai/openspec` install and the `openspec --version` check gone, and the pinned Codex install and its optional `build-ca` CA trust kept. `tests/test_image_pins.py` and `tests/test_runtime.py` now assert that `openspec` is absent. This wrapper has no `tests/image-smoke.sh`; the image checks live in `test_image_pins.py` and `test_runtime.py`. `agent/readme-notes.md`, `docs/codex.md` and the rendered docs point at the OpenSpec toolchain. The local change was archived as `openspec/changes/archive/2026-12-09-adopt-hull-ref-13` (`+6`, `~13`, `-0` across seven main specs).
+
+| Check | Result |
+| --- | --- |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed after a wrapper-owned fix: 61 ran, 60 passed, 1 skipped (`test_protected_path_and_writable_overlap`, needs `HULL_TEST_STATE_ROOT`). The first run had two failures: the new shared `setup/family-paths.json` names every product, which the wrapper's copy manifest also identifier-scanned; `tests/test_reference_copy.py` now skips that table, as the shared alignment test already does. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed (0 findings). |
+| `python3 -I ../hull-core/tools/render_docs.py --target . --tag hull-ref-13 --check` | Passed (exit 0), from `hull-jade`. |
+| `python3 -I ../hull-core/tools/render_docs.py --target ../hull-jade --tag hull-ref-13 --check` | Passed (exit 0), from `hull-core`. |
+| `git diff --check` | Passed. |
+| `bash -n hull-jade.sh launcher/core.sh agent/launcher.sh tests/run-runtime.sh` | Passed. |
+| `openspec validate adopt-hull-ref-13 --strict` | Passed before archiving: valid, 0 errors and 0 warnings. |
+| `openspec validate --specs --strict` | Exit 1: 3 specs pass, 11 fail on 29 pre-existing long-requirement warnings (over 500 characters), 0 errors. The count is unchanged before and after the archive; the warnings are not caused by this change. |
+| `openspec archive adopt-hull-ref-13 --yes` | Passed: archived as `openspec/changes/archive/2026-12-09-adopt-hull-ref-13`, main specs synchronized. |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_image_pins` | Passed: 9 ran, 9 passed. |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_wrapper` | 14 ran, 1 passed, 13 failed with `status=ineligible: ineligible restricted platform` (same 13 failures on an unmodified `main` export in this session); environment-caused, not change-caused. |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_setup_wrapper` | Passed after a wrapper-owned fix: 12 ran, 12 passed. The first run failed one case because the new shared help template renamed `Container options:` to `Session options:`; the test expectation was updated. |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_agent_profile` | Passed: 26 ran, 25 passed, 1 skipped (native protected ancestors). |
+| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_release_packaging` | Passed: 3 ran, 3 passed. |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable in the session (exit 125): `localhost/hull-jade:latest` is absent and `podman` cannot pull from `localhost`; exact error below. |
+| `bash tests/run-runtime.sh --qualification` | Unavailable in the session (exit 125): same reason as above. |
+| `bash tests/run-runtime.sh --wrapper` | Unavailable in the session (exit 125): same reason as above. |
+| `bash tests/run-runtime.sh` | Unavailable in the session (exit 125): same reason as above. |
+| `bash tests/run-runtime.sh --network` | Unavailable in the session (exit 125): same reason as above. |
+
+Exact runner error for all five modes: `Error: unable to copy from source docker://localhost/hull-jade:latest: initializing source docker://localhost/hull-jade:latest: fetching manifest latest in localhost/hull-jade: pinging container registry localhost: Get "https://localhost/v2/": dial tcp [::1]:443: connect: connection refused`. The toolchain image `localhost/hull-jade-guard-toolchain:development` is also absent.
+
+Reference evidence: the shared fixture-only suites are not rerun here. Byte identity with the tag is enforced by the `tests/test_reference_copy.py` manifest, and their results are recorded in `hull-core/docs/validation.md`, section `Release hull-ref-13 / reference preparation (prepare-hull-ref-13, 2026-12-09)`. `tests/test_agent_profile`, `tests/test_alignment` and the runner modes above cover the wrapper's real profile, image and tests. The restricted-wrapper failures match an unmodified `main` export in this session, so they do not block closure.
+
+Follow-up after closure:
+
+- on WSL or the native Linux host, from hull-core: bash tools/adoption-run.sh /Volumes/SSD1/Workspace/sandboxes/hull-jade hull-ref-12 hull-ref-13: pending
+- copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist: pending
+- on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1: pending
+
 ## Adoption of `hull-ref-12`: 2026-12-08
 
 Copied from `hull-core` tag `hull-ref-12` (commit `48fa126`): `network/qualify.py`, `tests/test_guard.py`, `tests/test_launcher.py`, `tests/test_qualification.py`, `tests/test_session.py`, `tests/test_setup.py`.
