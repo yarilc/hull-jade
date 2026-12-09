@@ -498,7 +498,7 @@ if mechanism == 'rlimit':
     assert line.split()[2:4] == [str(pids), str(pids)], line
 print('EFFECTIVE_HARDENING_OK')
 CHECK
-git --version >/dev/null && openspec --version >/dev/null && codex --version >/dev/null
+git --version >/dev/null && ! command -v openspec >/dev/null && codex --version >/dev/null
 """
         cases = ((dict(), (6 << 30, 4 * 10**9, 1024)),
                  (dict(HULL_JADE_MEMORY_LIMIT='1536m', HULL_JADE_CPU_LIMIT='1.5',
@@ -533,13 +533,13 @@ git --version >/dev/null && openspec --version >/dev/null && codex --version >/d
 
     def test_tools_and_codex_sandbox_without_capabilities(self):
         script = """git init -q repo && git -C repo -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m x
-openspec --version >/dev/null
+! command -v openspec >/dev/null && echo OPENSPEC_ABSENT
 bwrap --ro-bind / / --dev /dev --proc /proc --unshare-all true && echo BWRAP_OK
 codex sandbox -- sh -c 'echo CODEX_SANDBOX_RAN; touch denied-file 2>/dev/null && echo CODEX_SANDBOX_WRITE_ALLOWED || echo CODEX_SANDBOX_WRITE_DENIED'
 """
         result = self.piped(script, timeout=120)
         self.assert_success(result)
-        for marker in ('BWRAP_OK', 'CODEX_SANDBOX_RAN', 'CODEX_SANDBOX_WRITE_DENIED'):
+        for marker in ('OPENSPEC_ABSENT', 'BWRAP_OK', 'CODEX_SANDBOX_RAN', 'CODEX_SANDBOX_WRITE_DENIED'):
             self.assertIn(marker, result.stdout, result.stderr)
         self.assertFalse((self.project / 'denied-file').exists())
 

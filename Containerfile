@@ -3,7 +3,6 @@
 FROM docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
 
 ARG CODEX_VERSION=0.173.0
-ARG OPENSPEC_VERSION=2.3.0
 
 ENV DEBIAN_FRONTEND=noninteractive \
     CODEX_HOME=/hull-home/.codex \
@@ -50,7 +49,6 @@ RUN --mount=type=secret,id=build-ca,required=false \
     && rm -f /tmp/apt-bootstrap-ca.pem \
     && if [ -s /run/secrets/build-ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build-ca; fi \
     && npm install --global --omit=dev "@openai/codex@${CODEX_VERSION}" \
-    && npm install --global --omit=dev --ignore-scripts "@fission-ai/openspec@${OPENSPEC_VERSION}" \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /root/.npm \
     && mkdir -p /hull-home /workspace \

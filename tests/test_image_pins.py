@@ -11,7 +11,9 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ('@openai/codex', '@fission-ai/openspec')
+PACKAGES = ('@openai/codex',)
+# OpenSpec comes from the operator toolchain library, never from the image.
+OPENSPEC = ('@fission-ai/openspec', 'OPENSPEC_VERSION', 'openspec --version')
 VERSION = re.compile(r'\d+\.\d+\.\d+')
 
 
@@ -59,6 +61,9 @@ def violations(recipe, tested_cli):
     cli = seen.get(PACKAGES[0], '')
     if not tested or tested[1] != cli:
         found.append(f'pinned CLI {cli or "(none)"} differs from policy tested.cli {tested_cli!r}')
+    for name in OPENSPEC:
+        if name in recipe:
+            found.append('OpenSpec in the image: ' + name)
     return found
 
 
@@ -126,18 +131,30 @@ class ImagePinTests(unittest.TestCase):
         self.assertEqual(violations(self.recipe, self.tested_cli), [])
         _, args, _ = pins(self.recipe)
         self.assertEqual(args['CODEX_VERSION'], self.tested_cli.split()[0])
-        self.assertRegex(args['OPENSPEC_VERSION'], VERSION)
+        self.assertNotIn('OPENSPEC_VERSION', args)
+        for name in OPENSPEC:
+            self.assertNotIn(name, self.recipe)
+        self.assertRegex(args['CODEX_VERSION'], VERSION)
 
     def test_mutated_recipes_are_rejected(self):
         digest = re.search(r'@sha256:[a-f0-9]{64}', self.recipe)
+
+        def install(specifier):
+            return self.recipe.replace('    && apt-get clean \\\n',
+                                       '    && npm install --global --omit=dev --ignore-scripts ' + specifier
+                                       + ' \\\n    && apt-get clean \\\n', 1)
+
         cases = {
             'tag-only base': self.recipe.replace(digest[0], '') if digest else self.recipe,
-            'latest package': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}"',
-                                                  '@fission-ai/openspec@latest'),
+            'latest package': self.recipe.replace('"@openai/codex@${CODEX_VERSION}"', '@openai/codex@latest'),
             'unversioned package': self.recipe.replace('"@openai/codex@${CODEX_VERSION}"', '@openai/codex'),
-            'version range': self.recipe.replace('ARG OPENSPEC_VERSION=2.3.0', 'ARG OPENSPEC_VERSION=^2.3.0'),
+            'version range': self.recipe.replace('ARG CODEX_VERSION=0.173.0', 'ARG CODEX_VERSION=^0.173.0'),
             'missing package': self.recipe.replace('"@openai/codex@${CODEX_VERSION}" \\\n', ''),
             'diverging cli': self.recipe.replace('ARG CODEX_VERSION=0.173.0', 'ARG CODEX_VERSION=0.173.1'),
+            'pinned openspec': install('"@fission-ai/openspec@2.3.0"'),
+            'openspec version argument': self.recipe.replace('\nENV ', '\nARG OPENSPEC_VERSION=2.3.0\n\nENV ', 1),
+            'openspec build check': self.recipe.replace('    && apt-get clean \\\n',
+                                                        '    && openspec --version \\\n    && apt-get clean \\\n', 1),
         }
         for name, recipe in cases.items():
             with self.subTest(name=name):
@@ -145,6 +162,9 @@ class ImagePinTests(unittest.TestCase):
                 self.assertTrue(violations(recipe, self.tested_cli))
         message = violations(cases['diverging cli'], self.tested_cli)
         self.assertTrue(any('0.173.1' in item and '0.173.0' in item for item in message), message)
+        for name in ('pinned openspec', 'openspec version argument', 'openspec build check'):
+            message = violations(cases[name], self.tested_cli)
+            self.assertTrue(any('OpenSpec' in item for item in message), (name, message))
 
     def test_build_context_admits_only_the_relay_inputs(self):
         self.assertIn('COPY network/relay.py network/mux.py network/revisions.py /opt/hull-egress/', self.recipe)
