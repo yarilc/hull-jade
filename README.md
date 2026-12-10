@@ -140,4 +140,4 @@ More details are in [docs/codex.md](docs/codex.md):
 
 **Contracts & maintainers:** [Setup reference](docs/setup.md) · [Network contract](docs/network-contract.md) · [Validation record](docs/validation.md)
 
-Shared components and user guides adopted from `hull-core` `hull-ref-14`.
+Shared components and user guides adopted from `hull-core` `hull-ref-15`.
