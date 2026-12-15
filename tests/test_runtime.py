@@ -295,18 +295,27 @@ print('pty-and-masks-ok')
     def test_tmpfs_capacities_noexec_and_exhaustion(self):
         script = '''python3 - <<'PYTHON'
 import errno, os, shutil, stat, subprocess
-for path, expected in [('/tmp', 512 << 20), ('/var/tmp', 512 << 20), ('/run', 32 << 20),
-                       ('/hull-home', 512 << 20)]:
+filesystems = {}
+for line in open('/proc/self/mountinfo').read().splitlines():
+    fields = line.split()
+    filesystems[fields[4]] = fields[fields.index('-') + 1]
+# The shared-state home is a fresh per-session directory on native guest
+# scratch storage (expected None): not tmpfs, private and noexec.
+for path, expected in [('/tmp', 128 << 20), ('/var/tmp', 64 << 20), ('/run', 32 << 20),
+                       ('/hull-home', None)]:
     info = os.statvfs(path)
-    assert info.f_blocks * info.f_frsize == expected, (path, info)
+    assert (filesystems[path] == 'tmpfs') == (expected is not None), (path, filesystems[path])
+    if expected is not None:
+        assert info.f_blocks * info.f_frsize == expected, (path, info)
     assert info.f_flag & os.ST_NOSUID
     assert info.f_flag & os.ST_NODEV
     assert info.f_flag & os.ST_NOEXEC, path
     if path == '/run':
-        # Only /tmp, /var/tmp and the home are mode 1777 (contract L7).
+        # Only /tmp and /var/tmp are mode 1777 (contract L7).
         assert not os.access(path, os.W_OK)
         continue
-    assert stat.S_IMODE(os.stat(path).st_mode) == 0o1777
+    mode = 0o700 if expected is None else 0o1777
+    assert stat.S_IMODE(os.stat(path).st_mode) == mode, path
     executable = os.path.join(path, 'codex-test-executable')
     shutil.copy('/bin/true', executable)
     os.chmod(executable, 0o755)
@@ -319,7 +328,7 @@ for path, expected in [('/tmp', 512 << 20), ('/var/tmp', 512 << 20), ('/run', 32
 try:
     with open('/tmp/exhaust', 'wb', buffering=0) as target:
         block = b'x' * (1024 * 1024)
-        for _ in range(514): target.write(block)
+        for _ in range(130): target.write(block)
 except OSError as error:
     assert error.errno == errno.ENOSPC, error
 else:

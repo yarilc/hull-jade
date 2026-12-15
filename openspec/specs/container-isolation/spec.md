@@ -31,10 +31,10 @@ The wrapper SHALL retain the existing writable workspace selection and the host 
 - **THEN** the existing immediate-parent workspace bind remains read/write at its identical absolute path
 
 ### Requirement: Writable ephemeral runtime locations
-The wrapper SHALL provide writable temporary storage in `/tmp`, `/var/tmp` and, without a writable isolated home, an ephemeral tmpfs home at `/hull-home` for the mapped runtime user. `/run` SHALL be an ephemeral tmpfs that the mapped runtime user cannot write. It SHALL mount persistent `CODEX_HOME` within that home and SHALL discard ephemeral session writes when the container is removed.
+The wrapper SHALL provide writable temporary storage in `/tmp`, `/var/tmp` and, without a writable isolated home, an ephemeral per-session guest-scratch home at `/hull-home` for the mapped runtime user, plus `/hull-scratch` and `/hull-cache` guest storage. `/run` SHALL be an ephemeral tmpfs that the mapped runtime user cannot write. It SHALL mount persistent `CODEX_HOME` within that home and SHALL discard ephemeral session writes when the container is removed.
 
 #### Scenario: Temporary and home writes succeed
-- **WHEN** the mapped user creates files in `/tmp`, `/var/tmp` and in `/hull-home` outside `.codex`
+- **WHEN** the mapped user creates files in `/tmp`, `/var/tmp`, `/hull-scratch` and in `/hull-home` outside `.codex`
 - **THEN** those writes succeed without changing the image filesystem
 - **AND** those files are absent in a fresh session
 - **AND** writes inside `.codex` remain persistent
@@ -99,11 +99,11 @@ Without `HULL_JADE_STATE_DIR`, the wrapper SHALL use `${CODEX_HOME:-$HOME/.codex
 - **AND** that unsetting `HULL_JADE_STATE_DIR` selects the shared state again, the dedicated directory stays on disk, and configuration and sessions are not copied between them
 
 ### Requirement: Document temporary storage boundaries
-Help and `docs/security.md` (linked from `README.md`) SHALL state the `/tmp`, `/var/tmp`, `/run` and ephemeral home capacities and that all four are `noexec`. They SHALL state that budgets and tmpfs sizes do not limit workspace or state storage growth.
+Help and `docs/security.md` (linked from `README.md`) SHALL state the `/tmp`, `/var/tmp` and `/run` capacities, that they and the guest-scratch ephemeral home are `noexec`, and that `/hull-cache` and `/hull-scratch` are native guest storage. They SHALL state that budgets and tmpfs sizes do not limit workspace or state storage growth.
 
 #### Scenario: User plans temporary storage
 - **WHEN** a user reads the storage guidance in help or `docs/security.md`
-- **THEN** they find all four mount capacities, the `noexec` policy, and that the sizes do not bound persistent storage
+- **THEN** they find the three `tmpfs` capacities, the `noexec` policy, the guest cache and scratch mounts, and that the sizes do not bound persistent storage
 
 ### Requirement: Sessions have explicit resource budgets
 Every Codex and shell container SHALL be created with a memory limit, a CPU limit and a process limit for each budget whose cgroup v2 controller (`memory`, `cpu`, `pids`) the verified rootless engine delegates. The defaults SHALL be 6 GiB memory, 4 CPUs and 1024 processes. `HULL_JADE_MEMORY_LIMIT`, `HULL_JADE_CPU_LIMIT` and `HULL_JADE_PIDS_LIMIT` SHALL override them. Only an unset variable SHALL select its default; no value SHALL disable a budget, and only a missing controller SHALL leave it unenforced.
@@ -245,7 +245,7 @@ Every Codex and shell container SHALL keep automatic read-only tmpfs provisionin
 
 #### Scenario: Temporary mounts keep their Codex policy
 - **WHEN** a session starts
-- **THEN** `/tmp` and `/var/tmp` keep their 512 MiB executable policy and `/run` its 32 MiB capacity
+- **THEN** `/tmp` keeps its 128 MiB and `/var/tmp` its 64 MiB `noexec` policy, and `/run` its 32 MiB capacity
 - **AND** no writable `/var/log` tmpfs or writable `/dev/shm` is introduced by automatic provisioning
 
 ### Requirement: Isolated state does not overlap the workspace
@@ -269,6 +269,7 @@ The wrapper SHALL refuse an isolated state directory that is the workspace mount
 #### Scenario: Read-only shared state
 - **WHEN** `HULL_JADE_READONLY_STATE=1` is set and `~/.codex` exists
 - **THEN** the session sees `/hull-home/.codex` read-only and writes there fail
+- **AND** `/hull-cache` is backed by ephemeral per-session scratch without mutating persistent project cache
 
 #### Scenario: Missing state
 - **WHEN** read-only state is selected and the configuration directory does not exist
@@ -284,25 +285,30 @@ The wrapper SHALL refuse an isolated state directory that is the workspace mount
 - **THEN** the launch stops before image operations with a prefixed error naming that directory, without a shell error
 
 ### Requirement: Bounded noexec temporary storage
-In Codex and shell sessions, the wrapper SHALL cap the `/tmp` and `/var/tmp` tmpfs mounts at 512 MiB each, `/run` at 32 MiB and the ephemeral home at 512 MiB, independently of YOLO and of the session container engine. All four SHALL be writable with `nosuid`, `nodev` and `noexec`, and `/tmp`, `/var/tmp` and the ephemeral home SHALL have mode 1777. The Codex profile SHALL NOT declare executable temporary storage (`native.exec_tmp`). These caps SHALL NOT change persistent bind mounts.
+In Codex and shell sessions, the wrapper SHALL cap the `/tmp` tmpfs at 128 MiB, `/var/tmp` at 64 MiB and `/run` at 32 MiB, independently of YOLO and of the session container engine. These and the guest-scratch ephemeral home SHALL be writable with `nosuid`, `nodev` and `noexec`; `/tmp` and `/var/tmp` SHALL have mode 1777 and the home mode 0700. The Codex profile SHALL NOT declare executable temporary storage (`native.exec_tmp`). These caps SHALL NOT change persistent bind mounts.
 
 #### Scenario: Finite capacities in either session mode
 - **WHEN** a Codex or shell session starts with either YOLO setting, with or without a session container engine
-- **THEN** `/tmp`, `/var/tmp` and the ephemeral home each have a 536870912-byte tmpfs capacity and `/run` has a 33554432-byte tmpfs capacity
+- **THEN** `/tmp` has a 134217728-byte, `/var/tmp` a 67108864-byte and `/run` a 33554432-byte tmpfs capacity, and the ephemeral home is a guest-scratch directory, not a tmpfs
 - **AND** each keeps `nosuid`, `nodev` and `noexec`
 
 #### Scenario: Temporary executables are refused
-- **WHEN** the mapped user copies an executable into `/tmp`, `/var/tmp`, `/run` or `/hull-home` outside persistent state and runs it directly
+- **WHEN** the mapped user copies an executable into `/tmp`, `/var/tmp`, `/run`, `/hull-cache` or `/hull-home` outside persistent state and runs it directly
 - **THEN** the mount policy prevents execution, and ordinary file writes remain possible
 
 #### Scenario: Exhaust a bounded mount
-- **WHEN** a write would exceed the available capacity of `/tmp`, `/var/tmp`, `/run` or the ephemeral home
+- **WHEN** a write would exceed the available capacity of `/tmp`, `/var/tmp` or `/run`
 - **THEN** the write fails instead of expanding that mount beyond its configured capacity
 - **AND** persistent workspace and state mounts retain their existing capacities and access
 
 #### Scenario: Var tmp contents are ephemeral
 - **WHEN** a session writes files under `/var/tmp`, exits, and a new session starts
-- **THEN** the previous files are absent and `/var/tmp` retains its 512 MiB capacity
+- **THEN** the previous files are absent and `/var/tmp` retains its 64 MiB capacity
+
+#### Scenario: Dedicated executable scratch and noexec cache
+- **WHEN** a session writes and runs a compiled binary under `/hull-scratch` and attempts to execute a binary under `/hull-cache`
+- **THEN** execution succeeds in `/hull-scratch` (on an executable native guest filesystem) and is denied in `/hull-cache`
+- **AND** `hull-egress-guard` continues granting Landlock `MAKE_SOCK` exclusively to `/tmp`, `/run`, and `/var/tmp` `tmpfs`
 
 ### Requirement: Only the systemd cgroup manager delegates controllers
 A reported cgroup v2 controller SHALL count as delegated only when the verified rootless engine also reports the `systemd` cgroup manager. With `cgroupfs` or any other manager, no controller SHALL count as delegated, whatever the engine reports. An unverifiable cgroup manager response SHALL stop startup before image operations.
@@ -409,7 +415,7 @@ No Podman API socket SHALL be mounted into a Codex or shell session, in any netw
 - **AND** a host path outside the session's mounts stays inaccessible, also through containers started by the engine
 
 ### Requirement: Launch inputs on SELinux hosts
-Every restricted launch SHALL mount staged, verified copies of the release files it binds, with a private container label. Every launch or image build with host CA trust enabled SHALL mount or pass a private `0400` staged copy of the selected host CA bundle from the labeled session directory or a labeled temporary build stage. On SELinux engines, a launch SHALL label only copies and directories it creates, including its new session directory before anything is created in it, and SHALL stop before container creation when an existing wrapper-owned directory it mounts has no container-accessible label.
+Restricted launches SHALL mount staged release files with `:Z`, and host CA trust SHALL stage a `0400` copy from a labeled directory. On SELinux engines, launches SHALL apply `:Z` to agent-exclusive scratch binds (`/hull-home`, `/hull-scratch`, `scratch_dirs`), label newly created session, project cache, and trusted mirror cache directories with `container_file_t:s0`, and fail closed without relabeling when any mounted existing wrapper-owned directory lacks a container label.
 
 #### Scenario: Guard from a release that containers cannot map
 - **WHEN** SELinux is enforcing and the release lives where confined containers cannot map or read its files
@@ -417,16 +423,20 @@ Every restricted launch SHALL mount staged, verified copies of the release files
 - **AND** the release files keep their labels and the copies are removed with the session
 
 #### Scenario: Existing directory without a container label
-- **WHEN** SELinux is enabled and an existing state directory or toolchain library that the launch mounts has neither the shared container label nor a fixed filesystem context
+- **WHEN** SELinux is enabled and an existing state directory, toolchain library, toolchain state directory, project cache directory, or trusted mirror cache directory (`~/.cache/hull/mirror`) that the launch mounts has neither the shared container label nor a fixed filesystem context
 - **THEN** the launch stops before creating the container, names the directory and directs the operator to rerun setup or to label that directory
 - **AND** the launch does not relabel the directory
 
 #### Scenario: Directory created by the launch
-- **WHEN** SELinux is enabled and the launch creates a new state directory or toolchain library
-- **THEN** it gives that new empty directory the shared container label before mounting it
+- **WHEN** SELinux is enabled and the launch creates a new state directory, toolchain library, project cache directory, or trusted mirror cache directory
+- **THEN** it gives that new empty directory the shared container label (`container_file_t:s0`) before mounting it
+
+#### Scenario: Per-session scratch directories receive private container isolation on SELinux
+- **WHEN** SELinux is enforcing and a session starts with guest scratch `/hull-home` and `/hull-scratch`
+- **THEN** those agent-exclusive scratch bind mounts receive private per-container SELinux MCS labels (`:Z`) while the shared proxy/agent egress session directory and trusted mirror cache keep the shared `container_file_t:s0` label
 
 #### Scenario: Session directory on an SELinux engine
-- **WHEN** SELinux is enforcing and a launch creates its private session directory, in the egress runtime directory or the temporary directory
+- **WHEN** SELinux is enforcing and a launch creates its private session directory, in the egress runtime directory or the scratch directory
 - **THEN** the new empty directory gets the shared container label before any session file is created in it
 - **AND** the egress proxy can read its configuration and write its transport and logs, and the agent and the session container engine can read the session files mounted into them
 - **AND** a failure to label it stops the launch before any container is created
@@ -450,9 +460,9 @@ Every restricted launch SHALL mount staged, verified copies of the release files
 - **THEN** the launch neither labels nor checks it, and the engine reports any denial
 
 ### Requirement: Ephemeral home disables image copy-up
-When a session mounts an ephemeral home tmpfs in shared-state or read-only-state mode, the mount SHALL disable image copy-up (`notmpcopyup`) so the ephemeral home starts empty and never inherits files, caches, or root-owned directories from the image layer below nested state mounts.
+When a session mounts an ephemeral `/hull-home` in shared-state or read-only-state mode, the mount SHALL bind a freshly created empty per-session guest scratch directory so the ephemeral home starts completely empty, inherits no image-layer files, caches, or root-owned directories, and never triggers image copy-up below nested state mounts.
 
 #### Scenario: Ephemeral home does not copy image-layer files
-- **WHEN** a session starts in shared-state or read-only-state mode with an ephemeral home tmpfs and a nested mount below `/hull-home` (such as `/hull-home/.config/<dir>`)
-- **THEN** the ephemeral home tmpfs is mounted with `notmpcopyup` and starts without image-layer content
-- **AND** the runtime creates intermediate mount-point directories traversable by the non-root caller so the nested mount remains accessible
+- **WHEN** a session starts in shared-state or read-only-state mode with a guest-scratch ephemeral `/hull-home` and a nested mount below `/hull-home` (such as `/hull-home/.config/<dir>`)
+- **THEN** `/hull-home` starts completely empty with no image-layer files or root-owned caches
+- **AND** intermediate mount-point directories created inside that scratch directory are owned by the mapped caller and removed when the session ends

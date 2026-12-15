@@ -68,8 +68,9 @@
 `test_qualification.py`, `test_guard.py`, `test_session.py`,
 `test_network_feasibility.py`, `test_engine.py`, `test_toolchains.py`,
 `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_mirror_profiles.py`,
-`test_dependency_mirror.py`, `test_macos_launcher.py`, `guard_terminal_probe.py` and their fixtures) are copied unchanged from
-`hull-core` at tag `hull-ref-17`. Never edit them here and never add an
+`test_dependency_mirror.py`, `test_macos_launcher.py`, `test_acl.py`, `test_netlog.py`,
+`test_cache.py`, `guard_terminal_probe.py` and their fixtures) are copied unchanged from
+`hull-core` at tag `hull-ref-18`. Never edit them here and never add an
 agent identifier (`codex`, `openai`) to them: fix a defect in `hull-core`
 first, then copy the files again and update the manifest in
 `tests/test_reference_copy.py`. Codex values come only from `agent/`, the
@@ -149,10 +150,12 @@ creation recovery, cleanup, TTY handling, temporary storage, environment and
 image freshness) lives in the shared core and is tested once by
 `tests/test_launcher.py`; change it in `hull-core`, never here. In
 short: a signal starts shutdown at once within one 20-second deadline,
-`/tmp`, `/var/tmp`, `/run` and the shared-state home are `noexec` tmpfs mounts
-(512/512/32/512 MiB), images carry a `build-inputs-hash` label and a stale image
-is refused, and `--hull-build` without Codex arguments builds and exits.
-Codex declares no executable temporary storage.
+`/tmp`, `/var/tmp` and `/run` are `noexec` tmpfs mounts (128/64/32 MiB), the
+shared-state home is a fresh `noexec` per-session directory on native guest
+scratch storage, `/hull-cache` holds the per-project guest cache and
+`/hull-scratch` the per-session scratch, images carry a `build-inputs-hash`
+label and a stale image is refused, and `--hull-build` without Codex arguments
+builds and exits. Codex declares no executable temporary storage.
 
 Setup is the first step for new users. An unset or empty
 `HULL_JADE_NETWORK` selects `provider`, Codex's default; without a
