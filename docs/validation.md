@@ -2,9 +2,9 @@
 
 ## Adoption of `hull-ref-18`: 2026-12-15
 
-**Adopted.** `hull-core` tag `hull-ref-18`, commit `6f3611f9b0cd4596917fea8ca8424e6593dd9f98`, from `hull-ref-17`. `tools/propagate.py` copied 34 shared files and added `setup/cache.py`, `tests/test_cache.py`, `tests/fixtures/agent/help/cache.txt` and `tests/fixtures/shell-agent/help/cache.txt`. The `tests/test_reference_copy.py` manifest moved to the tag, and `README.md`, `docs/{linux,macos,windows,mirrors,security,toolchains}.md` and `help/{main,cache}.txt` were re-rendered from `hull-core`'s templates.
+**Adopted.** `hull-core` tag `hull-ref-18`, commit `93259e4095c57536d51be6c6b385d43907f9dd48`, from `hull-ref-17`. `tools/propagate.py` copied 34 shared files and added `setup/cache.py`, `tests/test_cache.py`, `tests/fixtures/agent/help/cache.txt` and `tests/fixtures/shell-agent/help/cache.txt`. The `tests/test_reference_copy.py` manifest moved to the tag, and `README.md`, `docs/{linux,macos,windows,mirrors,security,toolchains}.md` and `help/{main,cache}.txt` were re-rendered from `hull-core`'s templates.
 
-**Evidence.** The [reference validation](https://github.com/yarilc/hull-core/blob/6f3611f9b0cd4596917fea8ca8424e6593dd9f98/docs/validation.md#release-hull-ref-18-2026-12-15) holds the shared fixture unit results, Python 3.9 compilation, PowerShell checks and the packaging dry-run. The adoption checklist used map SHA-256 `df93ba54c90bc8562e50f4a050d9ea60c9992c1de0c859f469f8743b954051a3`.
+**Evidence.** The [reference validation](https://github.com/yarilc/hull-core/blob/93259e4095c57536d51be6c6b385d43907f9dd48/docs/validation.md#release-hull-ref-18-2026-12-15) holds the shared fixture unit results, Python 3.9 compilation, PowerShell checks and the packaging dry-run. The adoption checklist used map SHA-256 `df93ba54c90bc8562e50f4a050d9ea60c9992c1de0c859f469f8743b954051a3`.
 
 **Wrapper edits:**
 
@@ -32,6 +32,8 @@ The plan's `migration:` lines are gone (`migration_notes()` returns `[]`), and `
 | Strict validation of `adopt-hull-ref-18` | No errors. 3 warnings, all for requirements whose text already exceeded 500 characters on `main`; no added or modified requirement crosses the limit. |
 | `openspec validate --specs --strict` after the archive | No errors. 28 warnings in 11 of 16 specs, all for requirement text that already exceeded 500 characters on `main`, where 11 of 14 specs had 29. `container-isolation` "Launch inputs on SELinux hosts" now falls under the limit, and the new `storage-classes` and `guest-cache-management` specs pass. |
 | CI-equivalent packaging dry-run at adoption commit `7fdaca056e0d5cfb5a90a9f078d6ff9684e5fd51` | Passed (`--source-repository yarilc/hull-jade`, `--source-revision 7fdaca056e0d5cfb5a90a9f078d6ff9684e5fd51`, `sha256sum -c SHA256SUMS` OK). `Verified hull-jade-v1.1.0.tar.gz and hull-jade-v1.1.0.zip (90 files): identical trees, manifest complete, --hull-version and --hull-help passed`. The temporary archives were removed. |
+
+**Tag correction.** `hull-ref-18` moved before push from `6f3611f` to `93259e4`, whose shared `tests/test_alignment.py` replaces each whole guest directory declaration in `LauncherConsistency.test_agent_part_mismatch_is_detected`; the old case failed in wrappers that declare `native.cache_dirs` (see the reference record). This wrapper took the corrected file, and its manifest and the citations above moved to the new commit. The unit triad then passed again (63 tests, 1 skipped), and `legacy-names.py` and `git diff --check` passed. Haiku sub-agents ran the triad of the four adopted wrappers at the same time, each checked against its log.
 
 Follow-up after closure:
 
