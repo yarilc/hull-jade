@@ -108,7 +108,7 @@ safe from cleanup.
 `test_windows_bootstrap.py`, `test_windows_enter.py`, `test_mirror_profiles.py`,
 `test_dependency_mirror.py`, `test_macos_launcher.py`, `test_acl.py`, `test_netlog.py`,
 `test_cache.py`, `guard_terminal_probe.py` and their fixtures) are copied unchanged from
-`hull-core` at tag `hull-ref-19`. Never edit them here and never add an
+`hull-core` at tag `hull-ref-20`. Never edit them here and never add an
 agent identifier (`codex`, `openai`) to them: fix a defect in `hull-core`
 first, then copy the files again and update the manifest in
 `tests/test_reference_copy.py`. Codex values come only from `agent/`, the
