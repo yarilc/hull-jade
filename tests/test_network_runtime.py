@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import subprocess
@@ -502,7 +503,9 @@ sys.exit(37)
                                             env=values | {'HULL_JADE_YOLO': yolo}, input='',
                                             text=True, capture_output=True, timeout=30)
                     self.assert_success(result)
-                    self.assertIn('codex-cli 0.179.0', result.stdout)
+                    cli_version = re.search(r'^ARG CODEX_VERSION=(\S+)$',
+                                            (ROOT / 'Containerfile').read_text(), re.MULTILINE)[1]
+                    self.assertIn(f'codex-cli {cli_version}', result.stdout)
             self.assertFalse(list(self.runtime.iterdir()))
 
     def test_actual_codex_shell_tool_with_synthetic_responses_api(self):
