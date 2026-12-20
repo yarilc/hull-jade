@@ -1,5 +1,59 @@
 # Validation record
 
+## Agent CLI update (2026-12-20)
+
+One update check at 2026-12-20T01:29Z covered the six agent CLIs of the family,
+under the admission policy in `hull-core` `docs/propagation.md` ("Updating pinned
+upstream inputs"). This record holds this wrapper's input. OpenCode
+(`hull-slate`) and Antigravity (`hull-cobalt`) were held: each has a younger
+release under 36 hours whose fixes may touch the candidate.
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| Codex (`@openai/codex`) | `0.173.0` | `0.174.0` to `0.178.0` (12-04 to 12-15); `0.179.0` (12-17T23:07Z npm, 12-17T22:51Z GitHub release; the later time counts) | `0.180.0-alpha.*`: pre-releases. The release notes from `0.174.0` to `0.179.0` were read: no hotfix or regression is announced for `0.179.0` | admit `0.179.0` | none |
+
+- **Static inventory:** the `linux-arm64` packages keep the same OpenAI hosts.
+  `0.179.0` adds the Statsig endpoints `featureassets.org`,
+  `prodregistryv2.org` and `statsigapi.net`. No profile allows them, so
+  provider sessions deny them, and the protected `-c analytics.enabled=false`
+  stays.
+- **Protected overrides:** `0.175.0` restricted `-c` and `--config` to legacy
+  configuration keys. The `0.179.0` binary accepts all eleven protected
+  overrides of `agent/launcher.sh`, and `codex features list` shows their
+  values. It refuses an unknown key with an error, so a launch fails visibly if
+  an override stops being accepted.
+- **Native sandbox:** `codex sandbox --enable use_legacy_landlock` still stops
+  with "requires bubblewrap" before the command runs, as
+  `test_codex_native_sandbox_fails_closed_under_the_guard` expects.
+- **Behavior notes from the release notes:** `codex cloud` and `codex apply`
+  were removed (`0.175.0`). The approval default moved to automatic review in
+  `0.175.0` and back to manual in `0.176.0`. External agent memory import is on
+  by default (`0.179.0`).
+
+- **Session checks** (Linux `aarch64`, Python 3.11.2, session engine Podman
+  6.2.0): The modules `test_image_pins`, `test_agent_profile`,
+  `test_network_policy`, `test_alignment`, `test_reference_copy`,
+  `test_release_packaging`, `test_wrapper` and `test_setup_wrapper` ran 143
+  tests on the branch and on `main`. 142 passed on both.
+  `test_qualification_probe_receives_no_codex_arguments` failed on both, because
+  the session's temporary directory is on virtiofs and the guest cache must be
+  on native guest storage. The runtime test modules compile. `git diff --check`,
+  the legacy-name check and the branch privacy check passed.
+- **Image build:** `podman build --pull=never` from the pinned base built image
+  `bbfcdd5221af`. In a container with no network, a read-only root, all
+  capabilities dropped and user 1000, the CLI reported `codex-cli 0.179.0`.
+- **Packaging:** the release packaging dry-run and `--verify-archives` passed
+  at the record commit.
+- **Unavailable in the session:** the runner modes, which need a protected
+  installation, the guard and more than two containers.
+
+Follow-up after closure:
+
+- On each host, rebuild with `HULL_JADE_MAINTENANCE=1 --hull-build` and rerun
+  `--hull-setup`, because the runtime image identity changes.
+- A provider session with a real account, separately authorized by the
+  operator.
+
 ## Adoption of `hull-ref-20`: 2026-12-19
 
 **Adopted.** `hull-core` tag `hull-ref-20`, commit `1c2859840711160633d319274258df359e025ba0`, from `hull-ref-19`. `tools/propagate.py` copied 15 shared files: `.github/scripts/package_release.py`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `launcher/engine/Containerfile`, `network/Containerfile`, `network/README.md`, `network/control.py`, `network/guard-build.Containerfile`, `tests/test_alignment.py`, `tests/test_guard.py`, `tests/test_launcher.py`, `tests/test_platform.py`, `tests/test_release_packaging.py`, `tests/test_setup.py` and `.github/scripts/privacy.py`. The privacy gate `.github/scripts/privacy.py` is new in this wrapper. The `tests/test_reference_copy.py` manifest moved to the tag, `README.md` was re-rendered from `hull-core`'s templates, and the tag references in `AGENTS.md`, `docs/setup.md` and `docs/network-contract.md` moved to `hull-ref-20`. The 39 commit-pinned record links of `docs/network-contract.md` were kept unchanged.
