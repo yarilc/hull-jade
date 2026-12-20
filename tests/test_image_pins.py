@@ -137,6 +137,11 @@ class ImagePinTests(unittest.TestCase):
         self.assertRegex(args['CODEX_VERSION'], VERSION)
 
     def test_mutated_recipes_are_rejected(self):
+        _, args, _ = pins(self.recipe)
+        cli_version = args['CODEX_VERSION']
+        series, _, patch = cli_version.rpartition('.')
+        diverging_version = f'{series}.{int(patch) + 1}'
+        version_arg = f'ARG CODEX_VERSION={cli_version}'
         digest = re.search(r'@sha256:[a-f0-9]{64}', self.recipe)
 
         def install(specifier):
@@ -148,9 +153,10 @@ class ImagePinTests(unittest.TestCase):
             'tag-only base': self.recipe.replace(digest[0], '') if digest else self.recipe,
             'latest package': self.recipe.replace('"@openai/codex@${CODEX_VERSION}"', '@openai/codex@latest'),
             'unversioned package': self.recipe.replace('"@openai/codex@${CODEX_VERSION}"', '@openai/codex'),
-            'version range': self.recipe.replace('ARG CODEX_VERSION=0.179.0', 'ARG CODEX_VERSION=^0.179.0'),
+            'version range': self.recipe.replace(version_arg, f'ARG CODEX_VERSION=^{cli_version}'),
+            'missing version argument': self.recipe.replace(version_arg + '\n', ''),
             'missing package': self.recipe.replace('"@openai/codex@${CODEX_VERSION}" \\\n', ''),
-            'diverging cli': self.recipe.replace('ARG CODEX_VERSION=0.179.0', 'ARG CODEX_VERSION=0.179.1'),
+            'diverging cli': self.recipe.replace(version_arg, f'ARG CODEX_VERSION={diverging_version}'),
             'pinned openspec': install('"@fission-ai/openspec@2.3.0"'),
             'openspec version argument': self.recipe.replace('\nENV ', '\nARG OPENSPEC_VERSION=2.3.0\n\nENV ', 1),
             'openspec build check': self.recipe.replace('    && apt-get clean \\\n',
@@ -161,7 +167,7 @@ class ImagePinTests(unittest.TestCase):
                 self.assertNotEqual(recipe, self.recipe)
                 self.assertTrue(violations(recipe, self.tested_cli))
         message = violations(cases['diverging cli'], self.tested_cli)
-        self.assertTrue(any('0.179.1' in item and '0.179.0' in item for item in message), message)
+        self.assertTrue(any(diverging_version in item and cli_version in item for item in message), message)
         for name in ('pinned openspec', 'openspec version argument', 'openspec build check'):
             message = violations(cases[name], self.tested_cli)
             self.assertTrue(any('OpenSpec' in item for item in message), (name, message))
