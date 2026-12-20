@@ -93,7 +93,7 @@ keeps working here without that variable, with a warning.
 
 ## Image
 
-The image pins the `node:22-bookworm-slim` base by digest and Codex CLI by
+The image pins the `node:24-bookworm-slim` base by digest and Codex CLI by
 `CODEX_VERSION`; `tests/test_image_pins.py` rejects floating tags, `@latest`
 and version ranges, and asserts that the image installs no OpenSpec CLI.
 OpenSpec comes from the operator-managed toolchain library instead. Codex
@@ -102,7 +102,7 @@ cannot update itself inside a session, because the image root is read-only.
 ## Updating pinned image inputs
 
 1. Change `CODEX_VERSION` or the base digest in `Containerfile`; resolve a new
-   digest with `podman pull docker.io/library/node:22-bookworm-slim` and
+   digest with `podman pull docker.io/library/node:24-bookworm-slim` and
    `podman image inspect --format '{{.Digest}}'`.
 2. Rebuild explicitly with
    `HULL_JADE_NETWORK=unrestricted HULL_JADE_MAINTENANCE=1 ./hull-jade.sh --hull-build`.

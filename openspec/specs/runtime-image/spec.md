@@ -87,7 +87,7 @@ The project SHALL provide a `.containerignore` that excludes all application bui
 - **THEN** they learn that the build uses only inputs admitted by `.containerignore`, so a new input must be included there
 
 ### Requirement: Runtime image inputs are pinned
-The image recipe SHALL install the exact Codex CLI version recorded by `CODEX_VERSION` and the policy's tested CLI and reference the pinned `node:22-bookworm-slim` base by digest. It SHALL install no OpenSpec CLI: `OPENSPEC_VERSION`, the `@fission-ai/openspec` install and an `openspec --version` build check SHALL be absent. No floating tag, `latest` specifier or version range SHALL select an image input, and Codex self-update SHALL NOT change the installed version inside a session.
+The image recipe SHALL install the exact Codex CLI version recorded by `CODEX_VERSION` and the policy's tested CLI and reference the pinned `node:24-bookworm-slim` base by digest. It SHALL install no OpenSpec CLI: `OPENSPEC_VERSION`, the `@fission-ai/openspec` install and an `openspec --version` build check SHALL be absent. No floating tag, `latest` specifier or version range SHALL select an image input, and Codex self-update SHALL NOT change the installed version inside a session.
 
 #### Scenario: Build uses recorded versions
 - **WHEN** the image is built with `--hull-build`
