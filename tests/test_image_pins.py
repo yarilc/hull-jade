@@ -148,9 +148,9 @@ class ImagePinTests(unittest.TestCase):
             'tag-only base': self.recipe.replace(digest[0], '') if digest else self.recipe,
             'latest package': self.recipe.replace('"@openai/codex@${CODEX_VERSION}"', '@openai/codex@latest'),
             'unversioned package': self.recipe.replace('"@openai/codex@${CODEX_VERSION}"', '@openai/codex'),
-            'version range': self.recipe.replace('ARG CODEX_VERSION=0.173.0', 'ARG CODEX_VERSION=^0.173.0'),
+            'version range': self.recipe.replace('ARG CODEX_VERSION=0.179.0', 'ARG CODEX_VERSION=^0.179.0'),
             'missing package': self.recipe.replace('"@openai/codex@${CODEX_VERSION}" \\\n', ''),
-            'diverging cli': self.recipe.replace('ARG CODEX_VERSION=0.173.0', 'ARG CODEX_VERSION=0.173.1'),
+            'diverging cli': self.recipe.replace('ARG CODEX_VERSION=0.179.0', 'ARG CODEX_VERSION=0.179.1'),
             'pinned openspec': install('"@fission-ai/openspec@2.3.0"'),
             'openspec version argument': self.recipe.replace('\nENV ', '\nARG OPENSPEC_VERSION=2.3.0\n\nENV ', 1),
             'openspec build check': self.recipe.replace('    && apt-get clean \\\n',
@@ -161,7 +161,7 @@ class ImagePinTests(unittest.TestCase):
                 self.assertNotEqual(recipe, self.recipe)
                 self.assertTrue(violations(recipe, self.tested_cli))
         message = violations(cases['diverging cli'], self.tested_cli)
-        self.assertTrue(any('0.173.1' in item and '0.173.0' in item for item in message), message)
+        self.assertTrue(any('0.179.1' in item and '0.179.0' in item for item in message), message)
         for name in ('pinned openspec', 'openspec version argument', 'openspec build check'):
             message = violations(cases[name], self.tested_cli)
             self.assertTrue(any('OpenSpec' in item for item in message), (name, message))
