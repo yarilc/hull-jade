@@ -5,7 +5,7 @@
   "sources": ["https://learn.chatgpt.com/docs/auth", "https://developers.openai.com/mcp"],
   "tested": {
     "cli": "0.179.0 (static endpoint inventory diff against 0.173.0 and -c override check on 2026-12-20; provider hosts unchanged)",
-    "node": "22.23.4 (version query only)",
+    "node": "24.24.0 (version query only)",
     "authentication": "unverified: operator API key and ChatGPT device-code sign-in, request and refresh not yet run"
   },
   "profiles": {
