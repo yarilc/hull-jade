@@ -148,6 +148,10 @@ class RuntimeTests(unittest.TestCase):
         self.host_home.mkdir(mode=0o700)
         self.env.update(HOME=str(self.host_home), TMPDIR=str(self.native), CODEX_HOME=str(self.state), HULL_JADE_IMAGE=IMAGE,
                         HULL_JADE_YOLO='0', HULL_JADE_NETWORK='unrestricted', HULL_JADE_MAINTENANCE='1')
+        # Sessions start without their container engine, which SessionEngineTests
+        # covers: a session then needs no engine image and one container fewer
+        # (always-start-session-engine, design D8).
+        self.env['HULL_JADE_ENGINE'] = '0'
 
     def shell(self, script, *options, **env):
         return terminal_shell(['bash', str(WRAPPER), '--hull-shell', *options],
@@ -788,12 +792,15 @@ echo ENGINE_SESSION_OK
         self.assertIn('container engine process budget enforced through the process rlimit (460 tasks', result.stderr)
         self.assertEqual(self.engines(), [])
 
-    def test_no_engine_without_library_images(self):
-        # session-container-engine: Library without images.
+    def test_engine_without_library_images(self):
+        # session-container-engine: Library without images / Empty image store at launch.
         self.toolchain('remove', 'sample')
-        result = self.shell('test -z "${CONTAINER_HOST+x}${DOCKER_HOST+x}"\necho NO_ENGINE_OK\n')
+        result = self.shell('test "$CONTAINER_HOST" = tcp://127.0.0.1:2375\n'
+                            'test "$DOCKER_HOST" = tcp://127.0.0.1:2375\n'
+                            'test -z "$(podman images --quiet)"\necho ENGINE_WITHOUT_IMAGES_OK\n')
         self.assert_success(result)
-        self.assertNotIn('container engine', result.stderr)
+        self.assertIn('ENGINE_WITHOUT_IMAGES_OK', result.stdout)
+        self.assertEqual(self.engines(), [])
 
     def test_live_image_and_isolated_concurrent_sessions(self):
         # session-container-engine: Image added during a session / Two sessions.

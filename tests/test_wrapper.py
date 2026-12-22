@@ -50,8 +50,10 @@ class WrapperTests(unittest.TestCase):
         self.project = self.base / 'parent with spaces' / 'my project'
         self.project.mkdir(parents=True)
         self.log = self.base / 'calls.jsonl'
+        # The shared launcher tests cover the session container engine; these
+        # checks start without it (always-start-session-engine, design D8).
         self.env = {'PATH': str(self.bin) + ':' + os.environ['PATH'], 'HOME': str(self.base / 'host-home'),
-                    'HULL_JADE_NETWORK': 'unrestricted', 'HULL_JADE_MAINTENANCE': '1',
+                    'HULL_JADE_NETWORK': 'unrestricted', 'HULL_JADE_MAINTENANCE': '1', 'HULL_JADE_ENGINE': '0',
                     'FAKE_LABEL_HASH': build_inputs_hash(ROOT, LABEL_INPUTS), 'FAKE_LOG': str(self.log)}
         fstype = subprocess.run(['findmnt', '-n', '-o', 'FSTYPE', '-T', str(self.base)],
                                 text=True, capture_output=True).stdout.strip()
@@ -253,7 +255,8 @@ class RestrictedTests(WrapperTests):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 create = self.agent_create()
                 command = create[create.index('--') + 1:]
-                self.assertEqual(command[:len(RELAY) + 1], [*RELAY, '--mirror-only'])
+                # Mirror sessions run the CONNECT frontend beside the mirror (hull-ref-21).
+                self.assertEqual(command[:len(RELAY) + 1], [*RELAY, '--mirror-with-provider'])
                 self.assertEqual(self.tail(create), [EXEC, *RESTRICTED, *([BYPASS] if yolo else []), 'exec', 'x'])
                 self.assertFalse(any(a.startswith('check_for_update') or a.startswith('analytics.') for a in create))
                 self.assertNotIn('OPENAI_API_KEY', self.environment(create))
