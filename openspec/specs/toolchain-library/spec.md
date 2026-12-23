@@ -59,7 +59,7 @@ A toolchain SHALL be described by a recipe with a name, a version, file sources,
 - **THEN** `add` installs it as a toolchain without a toolchain root, `PATH` entries or environment
 
 ### Requirement: Toolchain command on the host
-`--hull-toolchain` SHALL be used alone with `add <recipe.json>`, `check <recipe.json>`, `list`, `remove <name>`, `verify [<name>]` or `restore [<name>]` on the host without starting a session. `add` SHALL pull digest-pinned images and download archive URLs without maintenance consent, never build an image, and print each fetched source. `check` SHALL validate offline without fetching. Changes SHALL be locked and atomic.
+`--hull-toolchain` SHALL be used alone with `add <recipe.json>`, `check <recipe.json>`, `list`, `remove <name>`, `verify [<name>]` or `restore [<name>]` on the host without starting a session. `add` SHALL treat its argument as a recipe file path, pull missing digest-pinned images, download archive URLs without maintenance consent, copy local images from the host engine, print each fetched or copied source, and never build an image. Changes SHALL be locked and atomic.
 
 #### Scenario: Pull without maintenance
 - **WHEN** `add` needs to pull a digest-pinned image and `HULL_JADE_MAINTENANCE` is unset
@@ -89,10 +89,6 @@ A toolchain SHALL be described by a recipe with a name, a version, file sources,
 - **WHEN** the operator runs `--hull-toolchain list`
 - **THEN** the output shows the library path and only installed toolchains (or states that no toolchains are installed), without querying the engine or listing bundled catalog entries
 
-#### Scenario: Check does not fetch
-- **WHEN** the operator runs `--hull-toolchain check <recipe.json>` with an unreachable source URL
-- **THEN** the command validates offline, reports every problem and exits non-zero without fetching
-
 ### Requirement: Verified against the runtime image
 Before accepting a toolchain, `add` SHALL run the recipe's check command with the toolchain's `env.sh` in the wrapper's runtime image, without network, with the session's identity and hardening, and with the working directory set to `/`, and SHALL fail if it fails. The manifest SHALL record the digest-pinned base image named by the installed `Containerfile`. For a recipe with images, the check SHALL run the same way with `CONTAINER_HOST` naming a temporary engine configured like a session's, without network, whose image store includes the new images. `verify` SHALL rerun the check and update that record.
 
@@ -121,7 +117,7 @@ The library SHALL generate `toolchains.md` and `index.json`, with a manifest and
 
 #### Scenario: env.sh sets the toolchain environment
 - **WHEN** a session runs `. /toolchains/<name>/env.sh`
-- **THEN** that shell has the environment of each required toolchain, then the toolchain's own `PATH` entries first and its environment variables set
+- **THEN** that session has the environment of each required toolchain, then the toolchain's own `PATH` entries first and its environment variables set
 
 #### Scenario: Notes reach the agent
 - **WHEN** a recipe has notes, such as setting `GOTMPDIR` under the workspace for `go test`
@@ -139,7 +135,7 @@ The library SHALL generate `toolchains.md` and `index.json`, with a manifest and
 Every session SHALL mount the library at `/toolchains` read-only with `nosuid` and `nodev`, unless `HULL_JADE_TOOLCHAINS=0` is set. The launcher SHALL create the library privately when it is missing. A toolchain added or removed on the host SHALL become visible to running sessions without a restart. The mount SHALL add no network, IPC or socket access.
 
 #### Scenario: Toolchain added during a session
-- **WHEN** the operator adds a toolchain while a provider-mode session is running
+- **WHEN** the operator adds a toolchain while an offline session is running
 - **THEN** the session can run its check command through `env.sh` without a restart, under the same network restrictions
 
 #### Scenario: Library is read-only for the agent
@@ -180,44 +176,60 @@ Documentation SHALL state that on SELinux hosts setup gives the toolchain librar
 - **THEN** it states that setup labels the library on SELinux hosts and that SELinux and AppArmor enforcement remain untested for the tools the library holds
 
 ### Requirement: Session variables are protected from toolchains
-A toolchain SHALL NOT set a variable that the session or a wrapper owns. Profile variables are the running wrapper's prefix, configuration, approval-bypass and credential variables, and the agent variables its profile declares; every other protected variable is neutral and the same in every wrapper. `add` SHALL reject both. `launch-env` SHALL fail on a neutral variable in the index, and SHALL leave a profile variable out of the session with one warning naming the toolchain and the variable.
+
+A toolchain SHALL NOT set a variable owned by the session or a wrapper. Profile variables are the running wrapper's prefix, config, bypass, credential, and declared agent variables; neutral protected variables apply in every wrapper, including TLS/OpenSSL, Git execution/config, Python, and shell-hook controls (`NODE_TLS_REJECT_UNAUTHORIZED`, `OPENSSL_CONF`, `GIT_*`, `PYTHONUSERBASE`, `PYTHONINSPECT`, `PROMPT_COMMAND`, `CDPATH`). `add` SHALL reject both.
 
 #### Scenario: Other session variables stay protected
-- **WHEN** a recipe sets `HOME`, `PATH`, an `LD_` variable, a proxy or CA variable, the profile's configuration variable, or a variable with the wrapper's or the `HULL_` prefix
+
+- **WHEN** a recipe sets `HOME`, `PATH`, an `LD_` variable, a proxy or CA variable, `NODE_TLS_REJECT_UNAUTHORIZED`, `OPENSSL_CONF`, `GIT_SSH_COMMAND`, `PROMPT_COMMAND`, the profile's configuration variable, or a variable with the wrapper's or the `HULL_` prefix
 - **THEN** `add` fails naming the variable as protected
 
 #### Scenario: Agent variable in a recipe
-- **WHEN** a recipe sets a variable that the profile declares as an agent variable, or one that starts with a declared agent prefix, for example `OPENAI_BASE_URL` in Codex
+
+- **WHEN** a recipe sets a variable that the profile declares as an agent variable, or one that starts with a declared agent prefix, for example `FIXTURE_AGENT_MODEL` with the shared fixture profile
 - **THEN** `add` fails naming the variable as protected, and the library is unchanged
 
 #### Scenario: XDG variable in a recipe
+
 - **WHEN** a recipe sets `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `XDG_RUNTIME_DIR` or another `XDG_` variable
 - **THEN** `add` fails naming the variable as protected, and the library is unchanged
 
 #### Scenario: Bus variable in a recipe
+
 - **WHEN** a recipe sets `DBUS_SESSION_BUS_ADDRESS`
 - **THEN** `add` fails naming the variable as protected in every wrapper, and the library is unchanged
 
 #### Scenario: XDG variable in an existing index
+
 - **WHEN** the library index lists a default toolchain with an `XDG_` variable
 - **THEN** `launch-env` fails with an invalid-environment error, and the session does not start with that variable
 
 #### Scenario: Another wrapper's variable in the shared index
+
 - **WHEN** the shared index lists a default toolchain that sets a variable protected only by the current wrapper's profile, for example its credential or an agent variable, because another wrapper installed it
 - **THEN** `launch-env` succeeds without that variable, still emits the toolchain's `PATH` entries and other variables, and prints one warning naming the toolchain and the variable
 
 #### Scenario: Wrapper state location kept
+
 - **WHEN** a wrapper places its state with XDG variables, and default toolchains are installed
 - **THEN** new sessions keep the wrapper's XDG values
 
+#### Scenario: Product setting in a recipe
+
+- **WHEN** a recipe sets a variable with the shared `HULL_` prefix, including another product's setting such as a sibling wrapper's network variable
+- **THEN** `add` fails naming the variable as protected, and the library is unchanged
+
 ### Requirement: Agent variables are declared in the profile
-The agent profile SHALL be able to declare the variables and variable prefixes that the agent reads, as an optional list. The profile loader SHALL reject an entry that is not a valid variable name or prefix, a duplicate, or an entry that names a neutral protected variable. A profile without the list SHALL keep the previous protection.
+
+The agent profile SHALL be able to declare the variables and variable prefixes that the agent reads, as an optional list. The profile loader SHALL reject an entry that is not a valid variable name or prefix, a duplicate, or an entry that names a neutral protected variable. A profile without the list SHALL keep only the neutral and derived protection.
 
 #### Scenario: Valid declaration
-- **WHEN** a profile declares `CODEX_` and `OPENAI_`
+
+- **WHEN** a profile declares `FIXTURE_AGENT_` and `DISABLE_TELEMETRY`
 - **THEN** the profile loads, and both are profile variables for the toolchain library
 
 #### Scenario: Invalid declaration
+
 - **WHEN** a profile declares an entry with a lowercase name, a space, a duplicate, or `PATH`
 - **THEN** the profile loader fails naming the field
 
@@ -241,14 +253,14 @@ The agent profile SHALL be able to declare the variables and variable prefixes t
 - **THEN** the download verifies the server certificate against that bundle and succeeds
 
 ### Requirement: Operator recipes outside writable mounts
-`add` SHALL refuse a recipe file inside a writable mount that a session started from the current directory would have: the workspace, widened to its parent by the saved worktree scope, and the state directories. The refusal SHALL name the recipe and happen before any fetch. Local archive files pinned by SHA-256 in the recipe SHALL NOT be subject to this check.
+`add` SHALL refuse recipes inside writable mounts of `cwd` (workspace, worktree parent, state dirs) using case-aware `same_or_inside`, reading inputs with `O_NOFOLLOW | O_NONBLOCK`, `RECIPE_MAX_BYTES`, `st_nlink == 1`, duplicate-key rejection, and owner/non-group-other-writable (`0o022`, accepting `0o644`) checks. Management commands SHALL also reject a library inside `cwd`. SHA-256-pinned local archives stay exempt from the workspace check.
 
 #### Scenario: Recipe written in the workspace
-- **WHEN** the operator runs `--hull-toolchain add tools/java.json` from a project directory that contains that file
-- **THEN** `add` fails naming the recipe as inside the workspace, fetches nothing, and the library is unchanged
+- **WHEN** the operator runs `--hull-toolchain add tools/java.json` from a project directory that contains that file (including via differing case on WSL drvfs or a hardlink outside the workspace)
+- **THEN** `add` fails naming the recipe as unsafe or inside the workspace, fetches nothing, and the library is unchanged
 
 #### Scenario: Recipe kept by the operator
-- **WHEN** the recipe is in `~/recipes` and the operator runs `add ~/recipes/java.json` from a project directory
+- **WHEN** the recipe is a `0o644` regular file in `~/recipes` owned by the operator with `st_nlink == 1` and the operator runs `add ~/recipes/java.json` from a project directory
 - **THEN** `add` proceeds
 
 #### Scenario: Saved worktree scope
@@ -258,6 +270,10 @@ The agent profile SHALL be able to declare the variables and variable prefixes t
 #### Scenario: Local archive in the workspace
 - **WHEN** a recipe kept outside the workspace names a local archive inside it
 - **THEN** `add` accepts the archive if its SHA-256 matches the recipe
+
+#### Scenario: Library path inside current workspace refused on management commands
+- **WHEN** `<P>_TOOLCHAINS_DIR` points inside the current working directory during `add`, `remove`, `restore`, `verify`, or `list`
+- **THEN** the command refuses the library path before creating or modifying files
 
 ### Requirement: Image entries in recipes
 Each image a recipe lists SHALL be an OCI reference pinned by `@sha256:` digest, or a local image named by its full image ID. The image ID SHALL be a `sha256:` value of 64 hexadecimal digits, together with the name the image gets in the store. A recipe without file sources SHALL declare no `PATH` entries, environment variables or default flag.
@@ -333,7 +349,7 @@ When the toolchain command runs from the Windows entry, `add` SHALL translate a 
 - **THEN** `add` fails naming network paths as unsupported, and the library is unchanged
 
 ### Requirement: Windows library location is documented
-Documentation SHALL state that on Windows and macOS extracted toolchain binaries and the toolchain OCI image store live inside the Podman machine's native Linux storage (shared by all wrappers in that machine), while validated recipe JSON snapshots persist on the host under `${HOME}/.config/hull/shared/toolchains/` (`%USERPROFILE%\.config\hull\shared\toolchains\` on Windows) for restoration via `--hull-toolchain restore` or the post-setup prompt.
+Documentation SHALL state that on Windows and macOS extracted toolchain binaries and the toolchain OCI image store live inside the Podman machine's native Linux storage (shared by all wrappers in that machine), while validated recipe JSON snapshots persist on the host under `${HOME}/.config/hull/shared/toolchains/` (`%USERPROFILE%\.config\hull\shared\toolchains\` on Windows) so toolchains can be restored after machine recreation via `--hull-toolchain restore` or the post-setup prompt.
 
 #### Scenario: Operator reads the Windows documentation
 - **WHEN** an operator reads `docs/windows.md` or `docs/toolchains.md` (linked from `README.md`)
@@ -391,7 +407,7 @@ On engines with SELinux enabled, `--hull-toolchain add` SHALL give a newly creat
 - **THEN** `add` and `verify` query or change no SELinux labels and behave as before
 
 ### Requirement: Host-persisted toolchain recipes and restore
-When a host sandbox data directory is active, `--hull-toolchain add` SHALL atomically save a normalized recipe JSON, keeping its schema version and its `state` declaration, to `<host_root>/shared/toolchains/<name>.json` after publication, and `remove` SHALL delete it. `--hull-toolchain restore [<name>]` SHALL install missing saved recipes in topological dependency order through the verified `add` pipeline without modifying already-installed toolchains.
+When a host sandbox data directory is active, `--hull-toolchain add` SHALL atomically save a normalized recipe JSON, keeping the recipe's own schema version and its `state` declaration, to `<host_root>/shared/toolchains/<name>.json` after publication, and `remove` SHALL delete it. `--hull-toolchain restore [<name>]` SHALL install missing saved recipes in topological dependency order through the verified `add` pipeline without modifying already-installed toolchains.
 
 #### Scenario: Recipe snapshot saved on add and removed on remove
 - **WHEN** the operator runs `--hull-toolchain add` through the macOS or Windows entry and installation succeeds
@@ -423,7 +439,7 @@ When a host sandbox data directory is active, `--hull-toolchain add` SHALL atomi
 - **THEN** `restore` fails naming the offending recipe before fetching or executing any sources
 
 ### Requirement: Schema 3 recipes
-Recipes SHALL accept `"schema": 3`, which allows everything schema 2 allows plus a `state` declaration of home-relative paths whose content persists. Schema 1 and 2 recipes SHALL stay valid and unchanged. A recipe with a schema this wrapper does not support SHALL be rejected, naming the schema, without ignoring unknown fields.
+Recipes SHALL accept `"schema": 3`, which allows everything schema 2 allows plus the `state` declaration of the `toolchain-state` capability. Schema 1 and 2 recipes SHALL stay valid and unchanged. A recipe with a schema this wrapper does not support SHALL be rejected, naming the schema, without ignoring unknown fields.
 
 #### Scenario: Runtime and bundle in one toolchain
 - **WHEN** a schema 3 recipe lists a pinned Node.js archive placed at `node/` and a local bundle archive providing `bin/openspec`, with `path` `["bin"]`
