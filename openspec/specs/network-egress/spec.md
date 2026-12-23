@@ -34,7 +34,7 @@ The wrapper SHALL accept `HULL_JADE_NETWORK=offline|mirror|provider|unrestricted
 
 #### Scenario: Unrestricted keeps current behavior
 - **WHEN** an operator selects `unrestricted`
-- **THEN** the session has direct networking with the common launcher hardening, and a session container engine when the library holds an image, and needs no host Python, guard or qualification report
+- **THEN** the session has direct networking with the common launcher hardening, and a session container engine unless `HULL_JADE_ENGINE=0`, and needs no host Python, guard or qualification report
 
 #### Scenario: Qualification is not an ordinary session
 - **WHEN** `--hull-qualify` runs with no effective mode
