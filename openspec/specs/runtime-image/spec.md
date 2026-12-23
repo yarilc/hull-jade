@@ -2,115 +2,32 @@
 
 ## Purpose
 
-Make runtime image selection and building predictable, preserving operational errors and excluding unrelated or sensitive repository content from application build inputs.
+The runtime image provides the command-line tools needed by sessions and commands run inside the container.
 
 ## Requirements
 
-### Requirement: Build automatically only for a missing image
-Without an explicit build request, the wrapper SHALL use an existing selected image on image-existence status 0 and, only with exact `HULL_JADE_MAINTENANCE=1`, build it on status 1. Without it a missing image SHALL stop startup with maintenance guidance before any pull or build. Any other inspection status SHALL stop startup with no build, creation or application start. An existing image whose `build-inputs-hash` label does not match the current build inputs SHALL be refused with rebuild guidance. Engine, leftover delegation opt-in, network-mode, policy and state preconditions SHALL run before image operations.
-
-#### Scenario: Image exists
-- **WHEN** inspection of the selected image returns 0 and its `build-inputs-hash` label matches
-- **THEN** the wrapper uses that image without building it
-
-#### Scenario: Stale image
-- **WHEN** the Containerfile or another build input changed after the image was built, or the image has no `build-inputs-hash` label
-- **THEN** a launch without `--hull-build` stops before creation and names the rebuild command
-
-#### Scenario: Relay revision module changed
-- **WHEN** only `network/revisions.py` changed after the image was built
-- **THEN** the image's `build-inputs-hash` label no longer matches, and a launch without `--hull-build` stops before creation and names the rebuild command
-
-#### Scenario: Image is missing
-- **WHEN** inspection returns 1 and `HULL_JADE_MAINTENANCE=1` is set
-- **THEN** the wrapper builds the selected image and proceeds only if the build succeeds
-
-#### Scenario: Image is missing without maintenance authorization
-- **WHEN** inspection returns 1 and maintenance is not exactly authorized
-- **THEN** the wrapper exits before any pull or build with guidance for an operator maintenance invocation
-- **AND** neither provider nor unrestricted mode implicitly authorizes the build
-
-#### Scenario: Inspection fails
-- **WHEN** inspection returns 125 or another status other than 0 or 1
-- **THEN** the wrapper reports an inspection failure and does not build or start a session
-
-#### Scenario: Restricted preconditions gate the build
-- **WHEN** a restricted session, including the default provider mode, lacks a protected installation or its provider settings, selects an invalid policy or an unsupported backend, or carries a leftover exact `HULL_JADE_PODMAN=1`
-- **THEN** startup fails before any build, even with maintenance authorization
-
-### Requirement: Preserve explicit image selection and builds
-The wrapper SHALL retain `HULL_JADE_IMAGE` and the existing default image. An image name with whitespace or control characters SHALL be refused before any engine operation. An explicit `--hull-build` SHALL build the selected image without a successful existence check, and only with exact `HULL_JADE_MAINTENANCE=1`. A build SHALL pull any missing exact `FROM` base, then run `podman build --pull=never --format docker` without a timeout. `--hull-build` with no Codex argument SHALL validate every launch setting, build and exit without a session; `--hull-git-worktree` and `--hull-shell` do not count as Codex arguments. A failed build SHALL stop startup. Maintenance SHALL NOT select a network mode.
-
-#### Scenario: Explicit build with override
-- **WHEN** either session mode is invoked with `--hull-build`, an image override, a Codex argument and `HULL_JADE_MAINTENANCE=1`
-- **THEN** the wrapper builds the overridden image from the project's Containerfile and uses that image on success
-
-#### Scenario: Build-only operation
-- **WHEN** `--hull-build` is given with maintenance authorization and no Codex argument, also together with `--hull-git-worktree`
-- **THEN** the wrapper validates its settings, builds the image and exits with the build status without creating a container
-- **AND** an invalid setting, such as a leftover delegation opt-in, stops it before the build
-
-#### Scenario: Build fails
-- **WHEN** a requested explicit or automatic build fails
-- **THEN** the wrapper reports the build failure and creates no session container
-
-#### Scenario: Explicit build without authorization
-- **WHEN** `--hull-build` is requested without exact maintenance authorization
-- **THEN** the wrapper exits before any build with maintenance guidance
-
-#### Scenario: Invalid image name
-- **WHEN** `HULL_JADE_IMAGE` contains a space, tab or control character
-- **THEN** the launch stops before any engine operation
-
-### Requirement: Exclude repository content from build inputs by default
-
-The project SHALL provide a `.containerignore` that excludes all application build inputs except the current `Containerfile` and the agent-side relay inputs `network/relay.py`, `network/mux.py` and `network/revisions.py`. Repository metadata, local configuration and state, credentials, caches, documentation, tests, other network files, and newly added unrelated files SHALL be excluded at every depth. Build tooling metadata required to apply the ignore policy SHALL remain usable.
-
-#### Scenario: Repository includes sensitive and unrelated files
-- **WHEN** a build context contains `.git`, `.codex`, `.env`, nested credentials or caches, test state, documentation, tests, and an otherwise unknown file
-- **THEN** these files are unavailable as application build inputs and the Containerfile remains available
-
-#### Scenario: Build needs no local source files
-- **WHEN** the current Containerfile is built with the exclusion policy
-- **THEN** its package installation and image construction can complete with only the admitted relay inputs from the repository
-
-#### Scenario: Relay inputs are the only network files
-- **WHEN** the build context is evaluated
-- **THEN** only `network/relay.py`, `network/mux.py` and `network/revisions.py` are available from `network/`, and they are installed at `/opt/hull-egress/`
-
-### Requirement: Document image and build-context policy
-
-`docs/linux.md` (linked from `README.md`) SHALL explain that image builds need the exact `HULL_JADE_MAINTENANCE=1`, that a build uses only the inputs `.containerignore` admits, that built images record a `build-inputs-hash` label and launches refuse stale images with the rebuild command, and that `--hull-build` alone builds and exits without starting a session.
-
-#### Scenario: Maintainer adds a local build input
-- **WHEN** a maintainer reads the build guidance in `docs/linux.md` before adding a local COPY or ADD instruction
-- **THEN** they learn that the build uses only inputs admitted by `.containerignore`, so a new input must be included there
-
 ### Requirement: Runtime image inputs are pinned
-The image recipe SHALL install the exact Codex CLI version recorded by `CODEX_VERSION` and the policy's tested CLI and reference the pinned `node:24-bookworm-slim` base by digest. It SHALL install no OpenSpec CLI: `OPENSPEC_VERSION`, the `@fission-ai/openspec` install and an `openspec --version` build check SHALL be absent. No floating tag, `latest` specifier or version range SHALL select an image input, and Codex self-update SHALL NOT change the installed version inside a session.
+The image recipe SHALL install no OpenSpec CLI and SHALL reference the base image by registry digest, using the same pinned base as the other wrappers, so that default toolchains verified on that base stay shared across the family. Any agent CLI or npm package it installs SHALL come from pinned inputs. No floating tag, `latest` specifier or version range SHALL select an image input.
 
 #### Scenario: Build uses recorded versions
-- **WHEN** the image is built with `--hull-build`
-- **THEN** `codex --version` in the resulting image reports exactly the recorded version, `openspec` is not on its `PATH`, and the base layer comes from the recorded digest
+- **WHEN** the image is built under explicit maintenance authorization
+- **THEN** the base layer comes from the recorded digest
+- **AND** `openspec` is not on the image's `PATH` and every npm package or agent CLI it installs comes from pinned inputs
 
 #### Scenario: Unpinned input is rejected by tests
-- **WHEN** the recipe names a package without an exact version, uses `@latest` or a version range, references the base image without a digest, or installs OpenSpec
-- **THEN** the credential-free unit suite fails and names the violation
-
-### Requirement: Version updates follow explicit maintenance
-Documentation SHALL describe the update procedure: change `CODEX_VERSION` or the base digest, update the policy's tested CLI, rebuild explicitly with `HULL_JADE_MAINTENANCE=1` and `--hull-build`, check that `codex --version` matches and `openspec` is absent, and record the result with the date in the validation record. Sessions SHALL NOT update pinned inputs; OpenSpec updates follow the toolchain library's recipe procedure.
-
-#### Scenario: Maintainer updates Codex
-- **WHEN** a maintainer follows the documented procedure to move to a new Codex version
-- **THEN** the procedure requires an explicit rebuild, a rerun of the checks and a dated validation entry naming the tested version
-- **AND** the OpenAI host inventory is re-measured for the new version before the policy's tested CLI version changes
+- **WHEN** the recipe references the base image without a digest, or installs an unpinned npm package
+- **THEN** the credential-free unit suite fails
 
 ### Requirement: Pinned CLI matches the tested policy version
-The pinned Codex version SHALL equal the CLI version recorded in the protected network policy's tested metadata. A version change SHALL update both in the same change and record the tested version in the validation record.
+When the runtime image pins an agent CLI, its recorded version SHALL equal the CLI version recorded in the protected network policy's tested metadata. A version change SHALL update both in the same change and record the tested version in the validation record.
 
-#### Scenario: Versions diverge
-- **WHEN** the pinned Codex version differs from the policy's tested CLI field
-- **THEN** the credential-free unit suite fails and names both versions
+#### Scenario: Pinned CLI and policy agree
+- **WHEN** the runtime image pins an agent CLI version and the protected policy's `tested.cli` records that version
+- **THEN** the credential-free consistency check passes
+
+#### Scenario: Pinned CLI and policy disagree
+- **WHEN** the image recipe's pinned CLI version differs from the protected policy's `tested.cli`
+- **THEN** the credential-free consistency check fails naming both values
 
 ### Requirement: Restricted sessions use an immutable runtime image identity
 Offline, mirror and provider launches SHALL resolve the selected runtime image to its immutable image ID before preparation and SHALL create the agent container from that ID. An unresolvable or malformed identity SHALL stop startup. Unrestricted launches MAY keep using the image name.
@@ -124,7 +41,7 @@ Offline, mirror and provider launches SHALL resolve the selected runtime image t
 - **THEN** startup fails before agent execution
 
 ### Requirement: Proxy image acquisition requires maintenance and a digest
-Mirror and provider modes SHALL use the immutable egress proxy image named by `HULL_JADE_EGRESS_IMAGE`. An absent proxy image SHALL be pulled only with exact `HULL_JADE_MAINTENANCE=1` and only when the reference is pinned by digest. Otherwise startup SHALL fail with maintenance guidance before agent execution.
+Mirror and provider modes SHALL use the immutable egress proxy image named by `HULL_JADE_EGRESS_IMAGE`. An absent proxy image SHALL be pulled only with exact `HULL_JADE_MAINTENANCE=1` and only when the image reference is pinned by digest. Otherwise startup SHALL fail with maintenance guidance before the application executes.
 
 #### Scenario: Proxy image absent without authorization
 - **WHEN** the proxy image is absent and maintenance is not authorized or the reference has no digest
@@ -134,8 +51,8 @@ Mirror and provider modes SHALL use the immutable egress proxy image named by `H
 The runtime image recipe SHALL fetch Debian packages only from `https://` sources, with TLS peer verification enabled for every fetch. The build SHALL NOT require outbound port 80 and SHALL NOT fall back to plain HTTP. The built image SHALL keep HTTPS Debian sources.
 
 #### Scenario: Host blocks outbound port 80
-- **WHEN** the runtime image is built under maintenance authorization on a host where outbound TCP 80 is blocked and HTTPS to the Debian, npm and container registries is reachable
-- **THEN** the build completes and the image reports the recorded Codex version with no OpenSpec installed
+- **WHEN** the runtime image is built under maintenance authorization on a host where outbound TCP 80 is blocked and HTTPS to the Debian and container registries is reachable
+- **THEN** the build completes
 
 #### Scenario: Built image keeps HTTPS sources
 - **WHEN** a user inspects the Debian source configuration inside a container started from the runtime image
@@ -146,7 +63,7 @@ The runtime image recipe SHALL fetch Debian packages only from `https://` source
 - **THEN** the credential-free unit suite fails and names the violation
 
 ### Requirement: Package-source trust bootstrap uses pinned inputs and opt-in host CA
-Before Debian `ca-certificates` is installed, the recipe SHALL verify HTTPS package fetches with roots from the digest-pinned base image, plus the operator's selected CA bundle only when host CA trust is enabled. It SHALL add no image, digest or download input. It SHALL remove the bootstrap bundle in the same build step, and the built image SHALL contain Debian `ca-certificates`. The optional `build-ca` secret SHALL stay available to the remaining pinned Codex npm install.
+Before Debian `ca-certificates` is installed, the recipe SHALL verify HTTPS package fetches with roots from the digest-pinned base image, plus the operator's selected CA bundle only when host CA trust is enabled. It SHALL add no image, digest or download input. It SHALL remove the bootstrap bundle in the same build step, and the built image SHALL contain Debian `ca-certificates`.
 
 #### Scenario: No bootstrap residue
 - **WHEN** a user lists the bootstrap bundle path inside a container started from the runtime image
@@ -159,23 +76,75 @@ Before Debian `ca-certificates` is installed, the recipe SHALL verify HTTPS pack
 
 #### Scenario: TLS-intercepting network with host CA trust
 - **WHEN** setup or `--hull-build` builds the runtime image with host CA trust enabled and a CA bundle that includes the network's interception CA
-- **THEN** the build receives that bundle only as a build secret, the HTTPS package fetches and the Codex npm install verify against it, and the build completes
+- **THEN** the build receives that bundle only as a build secret, the HTTPS package fetches verify against it, and the build completes
 
 #### Scenario: Host CA bundle is not persisted
 - **WHEN** a user searches a container started from an image built with host CA trust enabled
 - **THEN** neither the bootstrap bundle nor the build secret is present in the image
 
-### Requirement: Image working directory exists in the image
-The runtime image SHALL contain its configured working directory `/workspace` in an image layer, owned by root with mode 755, so that a container started without `--workdir` never makes the engine create or chown it at start.
+### Requirement: A terminal editor is available in the runtime image
+The runtime image SHALL provide the `nano` terminal editor through the `nano` command.
 
-#### Scenario: Container started without an explicit workdir
-- **WHEN** a qualification gate container starts from the runtime image without `--workdir`
-- **THEN** the engine uses the existing `/workspace` and performs no workdir creation or ownership change
+#### Scenario: Invoke nano
+- **WHEN** a user runs `nano --version` in a container started from the runtime image
+- **THEN** nano reports its version and exits successfully
 
-#### Scenario: Host with a large domain UID
-- **WHEN** the caller's UID, for example 31600276, cannot be used for an engine-side chown under `--userns=keep-id`
-- **THEN** qualification containers still start, because no workdir chown is needed
+### Requirement: Bubblewrap is available in the runtime image
+The runtime image SHALL provide Bubblewrap through the `bwrap` command.
 
-#### Scenario: Recipe regression is rejected by tests
-- **WHEN** the recipe declares `WORKDIR /workspace` without creating `/workspace` in a build step
-- **THEN** the credential-free unit suite fails
+#### Scenario: Invoke Bubblewrap
+- **WHEN** a user runs `bwrap --version` in a container started from the runtime image
+- **THEN** Bubblewrap reports its version and exits successfully
+
+### Requirement: Pinned input updates follow explicit maintenance
+Documentation SHALL describe the update procedure:
+- change the recorded versions or base digest;
+- rebuild with exact `HULL_JADE_MAINTENANCE=1`;
+- rerun setup or qualification;
+- record the outcome in the validation record.
+
+Runtime sessions SHALL NOT update the pinned inputs.
+
+#### Scenario: Maintainer updates a pinned input
+- **WHEN** a maintainer follows the documented procedure to move to a new base digest
+- **THEN** the procedure requires maintenance authorization for the build, a dated validation entry and requalification of restricted installations
+
+### Requirement: Python 3 is available in the runtime image
+The runtime image SHALL provide the Python 3 interpreter through the `python3` command.
+
+#### Scenario: Invoke Python 3
+- **WHEN** a user runs `python3 --version` in a container started from the runtime image
+- **THEN** the Python 3 interpreter reports its version and exits successfully
+
+### Requirement: Separate runtime and session engine images
+The runtime image and the session container engine image SHALL remain separate images with distinct inputs and lifecycles. The engine image name SHALL derive from the profile's `images.agent` with the `-engine` suffix, and setup SHALL prepare it without modifying the runtime image. Runtime builds SHALL remain independent of the session engine image. A missing engine image SHALL stop an engine-required launch with setup guidance or the engine opt-out.
+
+#### Scenario: Derived engine image name
+- **WHEN** guided setup prepares the session container engine for a profile
+- **THEN** setup builds and records the profile's engine image without modifying its agent image
+
+#### Scenario: Required engine image is missing
+- **WHEN** a session starts without the engine opt-out and the engine image is missing
+- **THEN** the launch stops with guidance to rerun setup or set the engine opt-out, before the application starts
+
+### Requirement: The image working directory exists in a layer
+Every `WORKDIR` in the runtime image recipe SHALL name a directory that an earlier build step creates, so that the engine never creates or changes the ownership of the working directory when a container starts.
+
+#### Scenario: Session on a host with a domain UID
+- **WHEN** a container starts from the runtime image as a caller whose UID cannot be used for an engine-side chown under `--userns=keep-id`
+- **THEN** it does not fail on the image working directory
+
+#### Scenario: Missing directory is rejected by tests
+- **WHEN** the recipe declares a `WORKDIR` that no earlier build step creates
+- **THEN** the credential-free unit suite fails naming the directory
+
+### Requirement: The runtime image sets the default editor
+The runtime image SHALL set the `EDITOR` and `VISUAL` environment variables to `nano`, so commands that open an editor use it without further configuration.
+
+#### Scenario: Editor variables inside the container
+- **WHEN** a user runs `echo "$EDITOR" "$VISUAL"` in a container started from the runtime image
+- **THEN** both values are `nano`
+
+#### Scenario: Host editor is not forwarded
+- **WHEN** the host sets `EDITOR` to an editor that the runtime image does not provide
+- **THEN** the container still sets `EDITOR` and `VISUAL` to `nano`

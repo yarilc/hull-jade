@@ -191,27 +191,6 @@ For Codex and shell modes, a TERM, INT or HUP during creation SHALL start shutdo
 - **THEN** the wrapper reports the client handling failure and does not wait indefinitely
 - **AND** it attempts bounded cleanup of any verified owned ID and preserves the interruption status
 
-### Requirement: Optional session lifetime limit
-`HULL_JADE_RUN_TIMEOUT` SHALL set the native engine lifetime of the session container in whole seconds. When it is unset, empty or `0`, no lifetime limit SHALL apply. Any other value that is not a positive decimal integer of at most ten digits SHALL fail with status 1 before engine queries. The limit SHALL be independent of the wrapper's interruption and cleanup deadlines.
-
-#### Scenario: Lifetime disabled by default
-- **WHEN** `HULL_JADE_RUN_TIMEOUT` is unset
-- **THEN** the session container is created without a lifetime limit
-
-#### Scenario: Lifetime expires
-- **WHEN** `HULL_JADE_RUN_TIMEOUT=60` is set and the application is still running after 60 seconds
-- **THEN** the engine stops the session container
-- **AND** the wrapper prints a stderr notice that the session lifetime limit was reached
-- **AND** the wrapper exits with the engine client's status and removes only its owned container
-
-#### Scenario: Session ends before the limit
-- **WHEN** the application exits before the limit
-- **THEN** the wrapper propagates the application exit status unchanged and prints no lifetime notice
-
-#### Scenario: Invalid lifetime value
-- **WHEN** `HULL_JADE_RUN_TIMEOUT` is negative, fractional or non-numeric
-- **THEN** the wrapper exits with status 1 and names the variable before any engine query or state creation
-
 ### Requirement: Explicit network mode admission
 Ordinary Codex and shell launches SHALL use the effective `HULL_JADE_NETWORK`, explicit or from the managed launcher. An unset or empty mode SHALL select `provider`. A provider launch without its protected installation or provider settings SHALL exit with status 1 and a `setup required:` message. The message SHALL name `--hull-setup` and the explicit-mode alternative. The refusal SHALL come before engine queries, state creation or image operations. It SHALL NOT prompt, run setup or start an application. Help, setup and `--hull-qualify` keep their own checks.
 
@@ -232,107 +211,6 @@ Ordinary Codex and shell launches SHALL use the effective `HULL_JADE_NETWORK`, e
 - **WHEN** an unconfigured launch uses shell, build, worktree or YOLO, `HULL_JADE_MAINTENANCE=1`, or state, image, endpoint, policy or delegation settings
 - **THEN** it receives the same setup-required refusal
 - **AND** files in the current directory never admit the launch
-
-### Requirement: Restricted launches require current local qualification
-Before ordinary offline, mirror or provider execution, the wrapper SHALL validate a protected successful qualification report matching the effective launch inputs and current Linux boot, using the resolved mode including Codex's provider default. A protected managed launch SHALL run the fixed gate if matching evidence is absent. Direct manual launches without evidence SHALL stop with qualification guidance. Per-launch enforcement checks remain mandatory, and unrestricted launches and help skip it.
-
-#### Scenario: Changed environment or artifacts
-- **WHEN** a managed restricted launch has a different eligible boot, engine, code, launcher core or agent part, image, mode, profile, policy or hardening identity
-- **THEN** the bootstrap runs the credential-free gate using the effective identity and starts Codex only after it succeeds
-- **AND** the current report identifies what actually passed
-
-#### Scenario: Default mode is qualified as provider
-- **WHEN** `HULL_JADE_NETWORK` is unset and the provider settings are present
-- **THEN** the launcher and every Python helper check or qualify the provider report for the active OpenAI profile
-
-#### Scenario: Matching evidence
-- **WHEN** a trusted complete report matches the effective restricted workflow and all per-launch checks pass
-- **THEN** Codex starts with its existing argument, stdin, terminal and exit-status semantics
-- **AND** a locally qualified combination without release acceptance is visibly identified as not release-measured
-
-#### Scenario: Explicit qualification operation
-- **WHEN** the operator runs `--hull-qualify` without a current report
-- **THEN** only the protected gate fixtures run through normal confinement and resource preparation
-- **AND** no supplied application command or writable fixture can execute through the report-check exception
-
-#### Scenario: No matching report for a direct manual launch
-- **WHEN** an operator starts a manually prepared restricted installation with no current report outside the managed bootstrap
-- **THEN** ordinary restricted startup fails before application execution and requests `--hull-qualify`
-- **AND** changing environment variables never suppresses that failure
-
-#### Scenario: Missing prerequisites or unsafe evidence
-- **WHEN** required prepared assets are missing or ineligible, the qualification report path is unsafe, or an existing report for the current identity is invalid
-- **THEN** startup fails before application execution with a diagnostic and no unrestricted fallback
-- **AND** bootstrap does not repair permissions or replace unsafe evidence
-
-#### Scenario: Gate fails during bootstrap
-- **WHEN** a managed restricted launch cannot complete all mandatory gate checks for its effective identity
-- **THEN** startup reports the failed qualification, cleans up owned gate resources, and never starts Codex
-
-#### Scenario: Concurrent launches require the same evidence
-- **WHEN** two managed launches need new reusable evidence for the same identity in the same release
-- **THEN** one runs the gate at a time and the other checks for its successful report before running a gate of its own
-
-#### Scenario: No restricted session is requested
-- **WHEN** the operator invokes help, a host management command that starts no session, or an unrestricted session
-- **THEN** startup does not run restricted qualification
-
-### Requirement: Consistent restricted prerequisite decisions
-Restricted startup and qualification SHALL use the same protected platform eligibility rules and diagnostic categories. Malformed or unavailable engine or platform evidence SHALL fail closed. The rules SHALL keep launch endpoint verification and SHALL NOT reject SELinux or AppArmor merely for being enabled.
-
-#### Scenario: Qualification and startup receive the same evidence
-- **WHEN** qualification and direct restricted startup inspect equivalent host and engine evidence
-- **THEN** they agree on eligibility and identify the same failed prerequisite
-
-### Requirement: Qualification binds agent hardening settings
-The qualification identity of a restricted installation SHALL include agent capability and no-new-privileges settings, selected memory/CPU/process budgets, enforced agent and proxy budgets determined by delegated engine controllers, each process budget enforcement mechanism (cgroup controller, process rlimit, or none), and session lifetime. Different effective settings SHALL require new qualification evidence before Codex executes.
-
-#### Scenario: Budget changed after qualification
-- **WHEN** an installation was qualified with default budgets and the operator launches through the managed command with `HULL_JADE_PIDS_LIMIT=1024`
-- **THEN** the managed bootstrap qualifies the effective 1024-process budget and starts Codex only after qualification succeeds
-
-#### Scenario: Matching settings
-- **WHEN** the operator qualifies and launches with the same budgets and lifetime
-- **THEN** the qualification check accepts the report
-
-#### Scenario: Controller delegation changed after qualification
-- **WHEN** an installation was qualified while `cpu` was not delegated and the engine later delegates `cpu`
-- **THEN** the previous report does not qualify the new enforcement configuration and startup requires a new successful gate
-
-#### Scenario: Process budget mechanism changed after qualification
-- **WHEN** an installation was qualified with the agent process budget on the process rlimit fallback and the engine later delegates `pids`
-- **THEN** the previous report does not qualify the new enforcement configuration and startup requires a new successful gate
-
-#### Scenario: Direct manual launch with changed budget
-- **WHEN** an operator starts a direct manual restricted launch outside managed bootstrap with `HULL_JADE_PIDS_LIMIT=1024`
-- **THEN** the qualification check reports mismatched evidence and Codex does not start
-
-### Requirement: Unenforced budgets are announced
-Each launch SHALL print one notice per unenforced agent or proxy budget, naming the budget, its container and the reason: the missing cgroup controller, or a cgroup manager that applies no cgroup limits. A process budget enforced through the process rlimit fallback SHALL get one notice naming the budget, its container and the rlimit mechanism instead. Notices SHALL NOT ask for confirmation. When every budget is enforced by its cgroup controller, no notice SHALL be printed.
-
-#### Scenario: CPU controller missing
-- **WHEN** a session starts on an engine delegating only `memory` and `pids`
-- **THEN** stderr shows a notice that the agent CPU budget is not enforced because the `cpu` controller is not delegated to the rootless engine
-- **AND** the session starts without waiting for input
-
-#### Scenario: All controllers delegated
-- **WHEN** the engine delegates `cpu`, `memory` and `pids`
-- **THEN** no budget notice is printed
-
-#### Scenario: Engine with the cgroupfs manager
-- **WHEN** a session starts on a rootless engine with the `cgroupfs` cgroup manager that reports `cpu`, `memory` and `pids`
-- **THEN** stderr shows notices that the agent memory and CPU budgets are not enforced because the rootless engine uses the `cgroupfs` cgroup manager, which applies no cgroup limits
-- **AND** the process budget notice names the process rlimit fallback, or the reason it was not applied
-
-#### Scenario: Process budget on the rlimit fallback
-- **WHEN** a session starts on an engine delegating `cpu` and `memory` but not `pids`, on a host that counts the process rlimit per container
-- **THEN** stderr shows a notice that the agent process budget is enforced through the process rlimit because the `pids` controller is not delegated
-- **AND** the notice states that the limit counts the session user's tasks, threads included
-- **AND** no notice reports the agent process budget as unenforced
-
-#### Scenario: Process rlimit fallback not applied
-- **WHEN** a session starts without the `pids` controller on a host where per-container counting is not established
-- **THEN** stderr shows a notice that the agent process budget is not enforced, naming the missing `pids` controller and why the rlimit fallback was not applied
 
 ### Requirement: Name collisions are confirmed by ownership
 When container creation fails without returning an ID and a container with the candidate name exists, the wrapper SHALL treat it as another session's container only when its session ownership label differs from this session's token. A container carrying this session's label SHALL be reconciled and removed as this session's own, never skipped.
@@ -359,21 +237,6 @@ When creation is interrupted or fails and no valid ID was published, cleanup SHA
 #### Scenario: Lookup unavailable
 - **WHEN** the label lookup fails or times out
 - **THEN** the wrapper reports that creation is unresolved and that engine inspection is required, without removing any container
-
-### Requirement: Extra variables forwarded by name
-`HULL_JADE_ENV_VARS` SHALL list host variable names, separated by whitespace, to forward into the session by name, never by value. An invalid name SHALL stop the launch before any engine or state operation. Unset or empty variables SHALL NOT be forwarded. Reserved names SHALL be skipped with one notice each.
-
-#### Scenario: Listed variable reaches the session
-- **WHEN** `HULL_JADE_ENV_VARS="GH_TOKEN"` is set and `GH_TOKEN` has a value
-- **THEN** the session receives `GH_TOKEN` by name and the value is absent from engine arguments
-
-#### Scenario: Names reserved by mode
-- **WHEN** the list names a variable the launcher or agent part sets, a proxy or CA setting in a restricted mode, or `OPENAI_API_KEY` in a provider session using the `openai-account` profile
-- **THEN** that name is skipped with a notice and the session starts
-
-#### Scenario: Invalid name
-- **WHEN** the list contains a name such as `1BAD`
-- **THEN** the launch stops before any engine query
 
 ### Requirement: Session environment is fixed by the launcher
 Every Codex and shell session SHALL receive `TERM`, `COLORTERM`, `LANG` and `LC_ALL` when the host sets them, and SHALL set `USER` to the caller's name and `EDITOR` and `VISUAL` to `nano`. Unrestricted sessions SHALL also forward the host proxy variables in both cases. Restricted sessions SHALL NOT forward proxy variables. No session SHALL receive a credential except as the network-egress credential rules allow.
@@ -423,17 +286,6 @@ The `README.md` Quick Start, wrapper help and setup guidance SHALL name `--hull-
 - **WHEN** an operator reads the network modes in `README.md` and the direct launches in `docs/linux.md`
 - **THEN** they explain that `HULL_JADE_NETWORK` selects offline, mirror, provider or unrestricted, that builds need `HULL_JADE_MAINTENANCE=1`, and that selecting a mode does not prove restricted readiness
 
-### Requirement: Verified launch engine
-Before image inspection, building, or session startup, the wrapper SHALL verify that the engine used for those operations reports Linux and rootless operation explicitly. Query failure, rootful operation, or missing or unexpected fields SHALL fail with an actionable error. This requirement SHALL apply independently of YOLO, shell mode, and `--hull-build`; wrapper help SHALL require no engine query.
-
-#### Scenario: Rootless engine without a Podman API socket
-- **WHEN** local Podman reports a Linux rootless engine
-- **THEN** startup can proceed without requiring or exposing any Podman API socket
-
-#### Scenario: Invalid launch engine
-- **WHEN** launch-engine information fails or reports rootful, non-Linux, missing, or unexpected required fields
-- **THEN** the wrapper exits nonzero before image inspection, building, or session startup
-
 ### Requirement: Local or explicit same-host Unix execution
 The wrapper SHALL support local Podman and explicit absolute Unix `CONTAINER_HOST` on the same Linux host. Before any Podman query, it SHALL reject nonempty `CONTAINER_CONNECTION`, non-Unix or non-absolute `CONTAINER_HOST`, and Unix paths containing only slashes. Service-remote operation without an explicit Unix endpoint and unverifiable service-remote status SHALL fail closed before image operations.
 
@@ -481,40 +333,81 @@ Help and `docs/linux.md` (linked from `README.md`) SHALL explain that an explici
 - **WHEN** a user reads the connection guidance in help or `docs/linux.md`
 - **THEN** they find the endpoint constraint and the endpoint kinds the wrapper refuses
 
-### Requirement: Leftover delegation opt-in is refused
-An exact `HULL_JADE_PODMAN=1` in the launch environment SHALL stop every session launch and build-only operation, in every network mode, before any engine query or image operation. The diagnostic SHALL state that host Podman delegation was removed. It SHALL direct the operator to add needed images as toolchains and to unset the variable. Other values of the variable, and the former socket override, SHALL be ignored.
+### Requirement: Codex native sandbox under the outer boundary
+Because Codex's own command sandbox cannot run under the guard, the wrapper SHALL add a protected `-c sandbox_mode="danger-full-access"` before the user's arguments in restricted Codex launches, and SHALL NOT add it in `unrestricted`. Because Codex's shared background server needs a Unix listener that the guard denies, those launches SHALL also add a protected `--no-daemon` before the overrides. Codex sandbox settings SHALL NOT broaden the outer boundary or weaken the guard.
 
-#### Scenario: Unrestricted launch with the old opt-in
-- **WHEN** an operator starts an unrestricted session with `HULL_JADE_PODMAN=1`
-- **THEN** the wrapper exits nonzero before querying an engine, names the variable, and points to image toolchains and `docs/toolchains.md`
+#### Scenario: Codex runs a command in a restricted session
+- **WHEN** Codex executes a shell command in offline, mirror or provider mode without operator sandbox arguments
+- **THEN** the command runs under the guard with Codex's own sandbox disabled by the protected override
+- **AND** the command has no network or IPC access beyond the selected mode
 
-#### Scenario: Other values
-- **WHEN** `HULL_JADE_PODMAN` is empty or `0`, or `HULL_JADE_PODMAN_SOCKET` is set
-- **THEN** the launch proceeds as if the variables were unset, and no Podman socket is mounted
+#### Scenario: Codex sandbox disabled by the agent
+- **WHEN** writable configuration or `--yolo` disables Codex's own sandbox
+- **THEN** the outer guard, network and proxy restrictions remain unchanged
 
-#### Scenario: Help and toolchain commands
-- **WHEN** `--hull-help` or `--hull-toolchain list` runs with `HULL_JADE_PODMAN=1`
-- **THEN** the command succeeds unchanged
+#### Scenario: Operator selects a sandbox explicitly
+- **WHEN** the operator passes `--sandbox` or `-c sandbox_mode=...` after the protected override in a restricted mode
+- **THEN** the operator's value takes effect, and a Codex sandbox that cannot start fails before the command with the guard unchanged
 
-### Requirement: A released name is created once more
-When create fails without publishing a container ID and the engine then reports the name absent, the wrapper SHALL create the same name once more within its bounded attempts. A second such failure for that name SHALL be reported with that attempt's diagnostics and status. A name the engine cannot confirm absent, because the lookup timed out or failed, SHALL NOT be retried. A name whose ownership lookup fails SHALL count as released only when a second existence lookup reports it absent.
+#### Scenario: Unrestricted keeps Codex's sandbox
+- **WHEN** an unrestricted Codex launch starts
+- **THEN** no sandbox override and no `--no-daemon` are added, and Codex's own sandbox works as before
 
-#### Scenario: Colliding container removed before the lookup
-- **WHEN** create fails because another session's container holds the name, and that container is removed before the wrapper's existence lookup
-- **THEN** the wrapper creates the same name once more and starts the session, without deleting another container
+#### Scenario: Restricted launch without the embedded-mode notice
+- **WHEN** Codex starts in offline, mirror or provider mode, interactively or with a subcommand such as `exec`, `login` or `mcp`
+- **THEN** it runs embedded without printing `Running without the shared background server`
 
-#### Scenario: Failure unrelated to the name
-- **WHEN** create fails for the same name twice without publishing an ID, and the name is absent after each failure
-- **THEN** the wrapper has run create exactly twice and reports the second attempt's diagnostics once, with its status
+### Requirement: Separate OpenAI authentication profiles
+Provider mode SHALL require a named protected profile. `openai-api` SHALL allow only `api.openai.com:443`. `openai-account` SHALL authorize only the measured hosts for ChatGPT sign-in without a browser callback, token refresh, model use and the OpenAI documentation MCP server. The explicitly selected extension `openai-api-docs` SHALL add only the measured documentation MCP hosts to `openai-api`. Wildcards SHALL NOT be used; other providers SHALL need separately named profiles.
 
-#### Scenario: Name taken again before the retry
-- **WHEN** the second create of a released name fails and the name now holds another session's container
-- **THEN** the wrapper tries the next numeric name
+#### Scenario: API profile
+- **WHEN** `openai-api` is selected
+- **THEN** only `api.openai.com:443` is reachable, and account login and unrelated feature hosts are denied
 
-#### Scenario: Existence lookup fails
-- **WHEN** create fails and the existence lookup times out or exits with an engine error
-- **THEN** the wrapper reports the create failure with its status after one create
+#### Scenario: Account profile inventory
+- **WHEN** `openai-account` is selected
+- **THEN** exactly its measured, dated host list (`auth.openai.com`, `chatgpt.com` and `developers.openai.com`, on 443) is reachable
+- **AND** the inventory records the Codex version and the source documentation date
 
-#### Scenario: Name removed between the lookups
-- **WHEN** create fails, the existence lookup finds the name, its ownership lookup fails, and a second existence lookup reports the name absent
-- **THEN** the wrapper creates the same name once more
+#### Scenario: Browser-callback sign-in remains unsupported
+- **WHEN** a user starts the ChatGPT browser sign-in that needs a host browser to reach a callback port in the container
+- **THEN** no port is published and no host-network exception is added
+- **AND** documentation names the supported sign-in methods, such as device-code login or an API key
+
+#### Scenario: API key reaches only the API profile
+- **WHEN** a provider session uses `openai-api` or `openai-api-docs` and the host sets `OPENAI_API_KEY`
+- **THEN** the key is passed to the container by name
+- **AND** `openai-account`, operator-defined profiles, offline and unrestricted sessions receive no API key from the wrapper
+
+#### Scenario: Extra variables cannot carry the key to another method
+- **WHEN** `HULL_JADE_ENV_VARS` lists `OPENAI_API_KEY` in a provider session using `openai-account`
+- **THEN** the name is skipped with a notice
+- **AND** in an unrestricted session the listed key is forwarded by name
+
+#### Scenario: Documentation MCP with an extension profile
+- **WHEN** an operator selects `openai-account` or `openai-api-docs` and the shared configuration declares the OpenAI documentation MCP server
+- **THEN** the MCP server starts through the relay and reaches only the measured documentation host, in addition to the sign-in or API hosts
+- **AND** other remote MCP servers stay denied
+
+#### Scenario: Base profiles stay unchanged and default
+- **WHEN** an operator runs setup or uses `openai-api`
+- **THEN** setup proposes `openai-account` for the account method and `openai-api` for the API method, `openai-api` denies the documentation host, and `openai-api-docs` requires an explicit `HULL_JADE_NETWORK_PROFILE` and its own qualification
+
+### Requirement: Protected Codex arguments by mode
+In offline, mirror and provider Codex sessions, the agent part SHALL place `--no-daemon` and `-c sandbox_mode="danger-full-access"` before the approval bypass and the user's arguments. Provider sessions SHALL also receive the protected `-c` overrides that disable update checks, analytics, feedback, OTEL export, apps and plugins. Unrestricted sessions, shell mode and the qualification probe SHALL receive none of them.
+
+#### Scenario: Provider session arguments
+- **WHEN** a provider Codex session starts with `HULL_JADE_YOLO=1` and the user arguments `exec "a b"`
+- **THEN** the application runs `/usr/local/bin/codex --no-daemon -c sandbox_mode="danger-full-access"`, then the provider overrides, then `--yolo`, then `exec` and `a b` as two arguments
+
+#### Scenario: Offline session arguments
+- **WHEN** an offline Codex session starts
+- **THEN** it receives `--no-daemon` and the sandbox override, and none of the provider overrides
+
+#### Scenario: Mirror session arguments
+- **WHEN** a mirror Codex session starts with `OPENAI_API_KEY` set on the host
+- **THEN** it receives `--no-daemon` and the sandbox override after the relay's `--mirror-only` switch, none of the provider overrides, and no `OPENAI_API_KEY`
+
+#### Scenario: Unrestricted and shell sessions
+- **WHEN** an unrestricted Codex session or any shell session starts
+- **THEN** neither `--no-daemon` nor any `-c` override is added

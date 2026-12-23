@@ -8,7 +8,7 @@ while retaining operator control of destinations and client package verification
 ## Requirements
 
 ### Requirement: Operator-managed mirror library
-The host SHALL provide `--hull-mirror` `add <profile.json>`, `list`, `remove <name>` and `verify [<name>]`, storing validated versioned profiles on protected native Linux storage, or under `<host_root>/shared/mirrors` when a macOS (`virtiofs` POSIX `0700`) or Windows (host-NTFS-ACL-verified `drvfs`) host sandbox root is active. `add` SHALL treat its argument strictly as a file path. Go upstreams MAY declare an HTTPS `sumdb` origin, verified on Python 3.9+.
+The host SHALL provide `--hull-mirror` `add <profile.json>`, `list`, `remove <name>` and `verify [<name>]` through each wrapper, storing validated, versioned operator profiles on protected native storage on Linux, or under `<host_root>/shared/mirrors` when a macOS (`virtiofs` POSIX `0700`) or Windows (host-NTFS-ACL-verified `drvfs`) host sandbox data root is active. `add` SHALL treat its argument strictly as a profile file path. Go upstreams MAY declare an HTTPS `sumdb` origin; verification SHALL work on Python 3.9+ and check `sumdb` origins.
 
 #### Scenario: Catalog profile
 - **WHEN** the operator passes a bare non-existent name such as `rocky9` to `--hull-mirror add`
@@ -33,6 +33,11 @@ The host SHALL provide `--hull-mirror` `add <profile.json>`, `list`, `remove <na
 - **THEN** the command accepts the regular non-symlink file without requiring POSIX mode bits on the Windows drive mount and publishes the validated profile atomically into `<host_root>/shared/mirrors` (or protected native storage when no host sandbox root is active)
 - **AND** it still rejects symlink aliases, files overlapping writable mounts, unsafe native Linux paths, and any mirror library path outside protected native storage or the host-verified Windows sandbox root
 
+#### Scenario: Host-backed mirror library survives Podman Machine recreation
+- **WHEN** the operator installs mirror profiles through the macOS or Windows entry, recreates the dedicated `hull` Podman Machine, and runs `--hull-mirror list` or starts a mirror-enabled session after setup
+- **THEN** the profiles stored under `${HOME}/.config/hull/shared/mirrors/` remain available across wrappers without reinstalling them
+- **AND** concurrent mirror operations on host shares serialize safely without corrupting profile files
+
 #### Scenario: Repository declares a separate package origin
 - **WHEN** an operator profile declares an additional HTTPS artifact prefix for a repository
 - **THEN** the profile records the prefix and its own address policy
@@ -56,11 +61,6 @@ The host SHALL provide `--hull-mirror` `add <profile.json>`, `list`, `remove <na
 - **WHEN** the operator runs `--hull-mirror verify [<name>]` on a supported native Linux host running Python 3.9 (such as Rocky Linux 9)
 - **THEN** the probe connects and reads repository metadata without failing on Python 3.11-only `asyncio` APIs
 - **AND** if an upstream probe times out, the command prints `<profile> <upstream> failed upstream unavailable` and returns exit status `1` instead of raising an uncaught `asyncio.TimeoutError`
-
-#### Scenario: Host-backed mirror library survives Podman Machine recreation
-- **WHEN** the operator installs mirror profiles through the macOS or Windows entry, recreates the dedicated `hull` Podman Machine, and runs `--hull-mirror list` or starts a mirror-enabled session after setup
-- **THEN** the profiles stored under `${HOME}/.config/hull/shared/mirrors/` remain available across wrappers without reinstalling them
-- **AND** concurrent mirror operations on host shares serialize safely without corrupting profile files
 
 ### Requirement: Launch-time mirror profile selection
 In mirror-enabled modes, the launcher SHALL resolve installed default profiles and installed profiles named by `.hull-mirrors.json` or eligible default toolchains. The workspace file SHALL have bounded size and one `profiles` array. Uninstalled names in `.hull-mirrors.json` SHALL warn and be omitted, while uninstalled names declared only by toolchain `registries` SHALL be omitted silently. The launcher SHALL validate and snapshot effective profiles before launch.
@@ -146,7 +146,7 @@ The mirror SHALL persist complete HTTP 200 artifact responses in a bounded cross
 - **THEN** published entries appear atomically only after complete byte verification, active readers finish streaming safely across concurrent evictions, abandoned partial files are reclaimed without disrupting live writers, and disk usage and entry count remain bounded within the configured limits
 
 #### Scenario: Read-only state mode reuses warm cache without writing
-- **WHEN** `HULL_JADE_READONLY_STATE=1` is set on a mirror- or provider-mode launch
+- **WHEN** `<P>_READONLY_STATE=1` is set on a mirror- or provider-mode launch
 - **THEN** an existing valid trusted mirror cache is mounted read-only (`/cache:ro`) so warm hits are served without updating timestamps, writing new entries, or running eviction
 - **AND** if the persistent mirror cache directory does not exist, the launcher does not create it and the proxy uses its disposable per-session `/logs/cache` directory
 
