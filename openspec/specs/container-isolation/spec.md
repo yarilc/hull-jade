@@ -405,8 +405,8 @@ Every Codex and shell container SHALL drop all Linux capabilities and enable con
 ### Requirement: Sessions receive no Podman socket
 No Podman API socket SHALL be mounted into a Codex or shell session, in any network mode and with any state, YOLO or worktree setting. A session's Podman command SHALL reach only the session's own container engine, and only when the session has one.
 
-#### Scenario: Session without library images
-- **WHEN** a session starts while the toolchain library holds no image
+#### Scenario: Session without an engine
+- **WHEN** a session starts with `HULL_JADE_ENGINE=0`
 - **THEN** `/run/podman/podman.sock` is absent and `CONTAINER_HOST` and `DOCKER_HOST` are unset
 
 #### Scenario: Session with library images

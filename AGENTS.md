@@ -166,9 +166,9 @@ unsupported. Host Podman delegation was removed: an exact
 `HULL_JADE_PODMAN=1` stops every launch with migration guidance before
 any engine query, and `HULL_JADE_PODMAN_SOCKET` is ignored.
 Container-based tests use the session container engine instead: a private
-rootless engine started with the session when the toolchain library holds image
-toolchains (`launcher/engine/`, the `session-container-engine` capability).
-Never mount a host Podman socket into a session or into the engine. The Podman
+rootless engine started with every session unless `HULL_JADE_ENGINE=0`
+(`launcher/engine/`, the `session-container-engine` capability). Never mount a
+host Podman socket into a session or into the engine. The Podman
 command stays installed as the engine's client; without an engine the session
 has no `CONTAINER_HOST`.
 Both Codex and shell modes use a read-only image root with writable workspace,
