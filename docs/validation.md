@@ -1,5 +1,38 @@
 # Validation record
 
+## Spec alignment with the reference (2026-12-23)
+
+**Change:** `align-wrapper-specs` in `hull-core`.
+
+**Plan counts.** Before: 199 `before` items (100 different, 52 missing, 40 extra, 7 missing capabilities) and 2 `range` items. After: no `before` items and only the two `range` items of `align-nested-task-limit` (`session-container-engine` "Nested containers have no default task limit" and "Nested engine defaults and PID-namespace-safe reconciliation").
+
+**Capabilities created:** container-launcher, egress-traffic-log, persistent-state, project-egress-acl, provider-mode-guidance, toolchain-state and wrapper-help.
+
+**Exceptions (`openspec/reference-exceptions.json`):**
+- `container-launcher` "Offline is the default runtime mode" - `omitted`: Codex declares authentication methods, so the shared rule defaults to provider mode and `Runtime modes with an offline default` states it.
+- `network-egress` "Destination-binding acceptance evidence" - `omitted`: The requirement states the reference repository's acceptance evidence; wrapper adoptions carry their own validation records.
+- `persistent-state` "Explicit isolated application home" - `variant`: The wrapper's native configuration directory is `.codex` and its configuration variable is `CODEX_HOME`; its requirement text names them.
+- `persistent-state` "Private credential directories" - `variant`: The wrapper's native configuration directory is `.codex` and its configuration variable is `CODEX_HOME`; its requirement text names them.
+- `persistent-state` "Resolved state paths and isolation scope" - `variant`: The wrapper's native configuration directory is `.codex` and its configuration variable is `CODEX_HOME`; its requirement text names them.
+- `persistent-state` "Shared state by default" - `variant`: The wrapper's native configuration directory is `.codex` and its configuration variable is `CODEX_HOME`; its requirement text names them.
+- `runtime-image` "The runtime image starts Bash" - `omitted`: The Codex runtime image starts the agent CLI.
+
+**Extras moved:** `network-egress` "Codex native sandbox under the outer boundary" to `container-session`; `network-egress` "Separate OpenAI authentication profiles" to `container-session`; `shared-launcher` "Protected Codex arguments by mode" to `container-session`.
+
+**Extras deleted or replaced by the reference text:** `container-isolation` "Bounded noexec temporary storage"; `container-isolation` "Document persistent state protection"; `container-isolation` "Document temporary storage boundaries"; `container-isolation` "Explicit isolated application home"; `container-isolation` "Hardening controls are documented"; `container-isolation` "Isolated home privacy"; `container-isolation` "Isolated state does not overlap the workspace"; `container-isolation` "Preserve writable persistent mounts"; `container-isolation` "Private persistent state directory"; `container-isolation` "Read-only image filesystem in all session modes"; `container-isolation` "Read-only state"; `container-isolation` "Sessions drop all capabilities and privilege gains"; `container-isolation` "Sessions have explicit resource budgets"; `container-isolation` "Sessions receive no Podman socket"; `container-isolation` "Writable ephemeral runtime locations"; `network-egress` "Guard runtime test uses the wrapper's native home"; `network-egress` "Launcher files are protected restricted inputs"; `network-egress` "Mandatory TLS server-name binding"; `network-egress` "Operator-selected runtime modes"; `runtime-image` "Build automatically only for a missing image"; `runtime-image` "Document image and build-context policy"; `runtime-image` "Exclude repository content from build inputs by default"; `runtime-image` "Image working directory exists in the image"; `runtime-image` "Pinned CLI matches the tested policy version"; `runtime-image` "Preserve explicit image selection and builds"; `runtime-image` "Proxy image acquisition requires maintenance and a digest"; `runtime-image` "Restricted sessions use an immutable runtime image identity"; `runtime-image` "Version updates follow explicit maintenance"; `shared-launcher` "Codex agent launcher part"; `shared-launcher` "Codex launcher tests cover only Codex's part"; `shared-launcher` "Guest storage in the shared core"; `shared-launcher` "Launcher runs on the shared core"; `workspace-mounts` "Document mount scope and limitations"; `workspace-mounts` "Explicit parent-directory workspace mount"; `workspace-mounts` "Preserve launch context and absolute paths"; `workspace-mounts` "Workspace-only access by default"; `workspace-mounts` "Wrapper argument compatibility".
+
+**Copies removed from own capabilities:** `container-session` "Optional session lifetime limit"; `container-session` "Restricted launches require current local qualification"; `container-session` "Consistent restricted prerequisite decisions"; `container-session` "Qualification binds agent hardening settings"; `container-session` "Unenforced budgets are announced"; `container-session` "Extra variables forwarded by name"; `container-session` "Verified launch engine"; `container-session` "Leftover delegation opt-in is refused"; `container-session` "A released name is created once more".
+
+**Defects found:** None.
+
+**Checks:**
+- `python3 -I tools/propagate.py ../hull-jade hull-ref-22 HEAD` from `hull-core`: 2 requirement work items, both `range`; exit 0.
+- `openspec validate --specs` in `hull-jade`: 23 passed, 0 failed.
+- `git diff --check`, `python3 -I ../hull-core/tools/legacy-names.py .` and a title search for the renamed titles outside `openspec/changes/archive/`: passed. The shared `tests/windows/shim_tests.ps1` keeps the pre-`hull-ref-23` test labels until the adoption.
+- `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs`: passed.
+
+No runner mode covers these specification and document changes.
+
 ## Real-account checks (2026-12-23)
 
 The operator reported that they tested every version of `hull-jade` pushed
