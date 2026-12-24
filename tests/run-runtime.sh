@@ -63,7 +63,9 @@ runtime_environment=(--env HULL_RUNTIME_TESTS=1 --env HULL_RUNTIME_TESTS=1)
 runner_security=()
 [[ "$selinux" != true ]] || runner_security+=(--security-opt label=disable)
 sample_environment=()
-[[ -z "${HULL_TEST_ENGINE_SAMPLE:-}" ]] || sample_environment=(--env "HULL_TEST_ENGINE_SAMPLE=$HULL_TEST_ENGINE_SAMPLE")
+for name in HULL_TEST_ENGINE_SAMPLE HULL_TEST_SYSTEMD_SAMPLE; do
+    [[ -z "${!name:-}" ]] || sample_environment+=(--env "$name=${!name}")
+done
 podman run --rm --interactive --userns=keep-id --user "$(id -u):$(id -g)" \
     "${runner_security[@]}" \
     --volume "$project_root:$project_root:$project_mode" \
