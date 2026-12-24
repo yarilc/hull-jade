@@ -55,6 +55,27 @@ No runner mode covers these specification and document changes.
 
 No runner mode covers these specification and document changes.
 
+### Warning fixes after verification (2026-12-24)
+
+**Housekeeping.** Branch `align-wrapper-specs-warnings` from `main`. Product specs take the reference texts of group 13: `runtime-image` "The runtime image home and working directory" and "The runtime image provides the common toolset" added, "The runtime image sets the default editor" removed, `runtime-image` "A terminal editor is available in the runtime image" removed and declared `omitted`, and `container-launcher` "Session containers carry one ownership label" added with `io.hull-jade` names.
+
+**Own-capability change.** `container-session` "Runtime image entrypoint and home" is renamed "Runtime image entrypoint" and narrowed: it states the `codex` entrypoint and `CODEX_HOME=/hull-home/.codex`; `runtime-image` "The runtime image home and working directory" states the home and working directory. No other own-capability decision changes.
+
+**Exceptions.**
+- Added `runtime-image` "A terminal editor is available in the runtime image" (`omitted`, digest `7e215bdaae5e7594dfbc9ae00933a8acca73048ea682644ccc024dd526233dca`): `Containerfile` does not install `nano`.
+- Edited `runtime-image` "The runtime image starts Bash" (`omitted`, digest `f35bfa64762ef87e6b6ba51e443bcbd08c8c2741ce2171fbb33c13501cc1c855`): the reason names `container-session` "Runtime image entrypoint".
+
+**Defects found.** `hull-jade`'s `Containerfile` does not install `nano`, so the product terminal-editor requirement does not hold for its image; the omitted exception declares it and the shared memory records the maintenance change that adds `nano`.
+
+**Checks.**
+- `python3 -I tools/propagate.py ../hull-jade hull-ref-22 HEAD` from `hull-core`: `requirement work: 2`, both `range` (`session-container-engine` "Nested containers have no default task limit" and "Nested engine defaults and PID-namespace-safe reconciliation", both missing); no stale, unknown or unneeded exception.
+- `openspec validate --specs`: 23 passed, 0 failed.
+- `git diff --check`, `python3 -I ../hull-core/tools/legacy-names.py .` and the title and sentence search outside archive and validation record: passed.
+- Image check: every applicable `runtime-image` product requirement and the own entrypoint requirement match `Containerfile`; "A terminal editor is available in the runtime image" and "The runtime image starts Bash" are declared `omitted`.
+- `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-warnings`: passed.
+
+No runner mode covers these specification and document changes.
+
 ## Real-account checks (2026-12-23)
 
 The operator reported that they tested every version of `hull-jade` pushed
