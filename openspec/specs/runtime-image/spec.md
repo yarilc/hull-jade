@@ -144,3 +144,10 @@ The runtime image SHALL install the Debian packages `bash`, `bzip2`, `ca-certifi
 #### Scenario: Common toolset
 - **WHEN** the image recipe is inspected
 - **THEN** it installs every listed package
+
+### Requirement: A terminal editor is available in the runtime image
+The runtime image SHALL provide the `nano` terminal editor through the `nano` command.
+
+#### Scenario: Invoke nano
+- **WHEN** a user runs `nano --version` in a container started from the runtime image
+- **THEN** nano reports its version and exits successfully

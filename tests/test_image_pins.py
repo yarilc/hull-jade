@@ -14,6 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = ('@openai/codex',)
 # OpenSpec comes from the operator toolchain library, never from the image.
 OPENSPEC = ('@fission-ai/openspec', 'OPENSPEC_VERSION', 'openspec --version')
+TOOLSET = ('bash', 'bubblewrap', 'bzip2', 'ca-certificates', 'coreutils', 'curl', 'diffutils',
+           'file', 'findutils', 'gawk', 'git', 'grep', 'jq', 'less', 'nano', 'patch', 'podman',
+           'procps', 'python3', 'ripgrep', 'sed', 'tar', 'unzip', 'util-linux', 'xz-utils', 'zip')
+NANORC = "echo 'unset historylog' >> /etc/nanorc"
 VERSION = re.compile(r'\d+\.\d+\.\d+')
 
 
@@ -64,6 +68,16 @@ def violations(recipe, tested_cli):
     for name in OPENSPEC:
         if name in recipe:
             found.append('OpenSpec in the image: ' + name)
+    text = recipe.replace('\\\n', ' ')
+    install_step = next((step for step in re.findall(r'(?m)^RUN\b.*$', text)
+                         if re.search(r'apt-get\b[^&]*?\binstall\b', step)), None)
+    apt = re.search(r'apt-get\b[^&]*?\binstall\b[^&]*', install_step or '')
+    listed = set(apt[0].split()) if apt else set()
+    for tool in TOOLSET:
+        if tool not in listed:
+            found.append('toolset package is missing: ' + tool)
+    if not apt or NANORC not in (install_step or '')[apt.end():]:
+        found.append('nano historylog directive is missing or misplaced: ' + NANORC)
     return found
 
 
@@ -156,6 +170,8 @@ class ImagePinTests(unittest.TestCase):
             'version range': self.recipe.replace(version_arg, f'ARG CODEX_VERSION=^{cli_version}'),
             'missing version argument': self.recipe.replace(version_arg + '\n', ''),
             'missing package': self.recipe.replace('"@openai/codex@${CODEX_VERSION}" \\\n', ''),
+            'missing nano package': self.recipe.replace('        nano \\\n', ''),
+            'missing nanorc line': self.recipe.replace('    && ' + NANORC + ' \\\n', ''),
             'diverging cli': self.recipe.replace(version_arg, f'ARG CODEX_VERSION={diverging_version}'),
             'pinned openspec': install('"@fission-ai/openspec@2.3.0"'),
             'openspec version argument': self.recipe.replace('\nENV ', '\nARG OPENSPEC_VERSION=2.3.0\n\nENV ', 1),
@@ -171,6 +187,10 @@ class ImagePinTests(unittest.TestCase):
         for name in ('pinned openspec', 'openspec version argument', 'openspec build check'):
             message = violations(cases[name], self.tested_cli)
             self.assertTrue(any('OpenSpec' in item for item in message), (name, message))
+        message = violations(cases['missing nano package'], self.tested_cli)
+        self.assertTrue(any('toolset package is missing: nano' in item for item in message), message)
+        message = violations(cases['missing nanorc line'], self.tested_cli)
+        self.assertTrue(any(NANORC in item for item in message), message)
 
     def test_build_context_admits_only_the_relay_inputs(self):
         self.assertIn('COPY network/relay.py network/mux.py network/revisions.py /opt/hull-egress/', self.recipe)

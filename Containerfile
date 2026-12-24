@@ -35,6 +35,7 @@ RUN --mount=type=secret,id=build-ca,required=false \
         grep \
         jq \
         less \
+        nano \
         patch \
         podman \
         procps \
@@ -47,6 +48,7 @@ RUN --mount=type=secret,id=build-ca,required=false \
         xz-utils \
         zip \
     && rm -f /tmp/apt-bootstrap-ca.pem \
+    && echo 'unset historylog' >> /etc/nanorc \
     && if [ -s /run/secrets/build-ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build-ca; fi \
     && npm install --global --omit=dev "@openai/codex@${CODEX_VERSION}" \
     && apt-get clean \

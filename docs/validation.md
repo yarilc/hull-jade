@@ -1,5 +1,123 @@
 # Validation record
 
+## Change: add-jade-nano-editor (2026-12-24)
+
+**Implementation.** `Containerfile` installs `nano` between `less` and `patch` and appends
+`echo 'unset historylog' >> /etc/nanorc` after the bootstrap CA cleanup. The base digest,
+Codex version, build secret, HTTPS bootstrap and cleanup are unchanged. No `EDITOR` or
+`VISUAL` image variable was added. `tests/test_image_pins.py` now checks the full common
+toolset plus Bubblewrap, Python 3 and nano, and requires the nanorc directive after the
+install in the same step. Its `missing nano package` and `missing nanorc line` mutations
+both name the missing item. `tests/test_runtime.py` checks nano, the editor variables, the
+effective last historylog directive and the mapped UID. The terminal-editor exception was
+removed; the main specs were not edited.
+
+**Environment.** Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, Python 3.11.2, with the
+workspace on `virtiofs`. The session used rootless Podman 6.2.1 through client 4.3.1. The
+runtime modes shared that engine and ran serially, with at most two containers at once. The
+independent unit and compatibility checks ran in parallel subagents with separate scripts
+and logs; every log was read. The runtime runner was a scratch copy using `1000:1000` and the
+checkout as its project root.
+
+**Image evidence.** The base was pulled as
+`docker.io/library/node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202`.
+`podman build --pull=never --format docker` used the `build-ca` secret and produced image
+`9a74d0539e9aa4afd3d3a747e6da5b386e8bd7ef8db99bb85bc7788a41b55212`. Its
+`build-inputs-hash` label matched the launcher input hash
+`422376385eade58e1ff46cee2cc9e59041c853560f273e7b11125133109d2357`.
+The requested smoke command printed:
+
+```text
+ GNU nano, version 7.2
+ (C) 2023 the Free Software Foundation and various contributors
+ Compiled options: --disable-libmagic --enable-utf8
+66:set historylog
+332:unset historylog
+```
+
+**Passed checks.**
+
+| Check | Evidence |
+| --- | --- |
+| `python3 -B -m unittest -v tests.test_image_pins` | 9 tests passed; both new mutation cases were present and passed. |
+| Hadolint on `main` and the branch | Both reported only the existing `DL3008` warning at line 17; the branch added no finding. Image `docker.io/hadolint/hadolint:latest-alpine`, digests `sha256:4bddb3dfc0f5183dfd32ddd0d63b4371a472b1845dd967aef63bc2cd7a89a480` and `sha256:f35ea216b6d076f9d0898e0861c03b939573dda627084a202c9e981665e84e51`. |
+| `python3 -B -m py_compile tests/test_runtime.py` | Passed. |
+| Default runtime, excluding the editor case and four cases that need a third container | 12 tests passed, none skipped. |
+| `bash tests/run-runtime.sh --wrapper` through the scratch runner | 14 tests passed, none skipped. |
+| Credential-free unit compatibility command | 71 tests passed: `test_image_pins`, `test_reference_copy`, `test_alignment` and `test_agent_profile`. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed with no findings. |
+| `python3 -I tools/update-check.py inventory` from `hull-core` | Passed; no inventory gaps and no differing copies. |
+| Reference renderer from a disposable `hull-ref-22` clone | `render_docs.py --check --target ../../../hull-jade --tag hull-ref-22` passed. The rendered documents and `agent/readme-notes.md` stayed unchanged. |
+| OpenSpec | `openspec validate add-jade-nano-editor --strict` and `openspec validate runtime-image --type spec --strict` passed; `openspec validate --specs` reported 23 passed and 0 failed. |
+| `git diff --check main...HEAD` | Passed. The branch touches only the approved recipe, own tests, exception, changelog, change artifacts and this record. |
+
+`python3 -I tools/propagate.py ../hull-jade hull-ref-22 HEAD` from `hull-core` exited 0 with
+`requirement work: 3`: the two expected `session-container-engine` `range` items and
+`runtime-image: A terminal editor is available in the runtime image: missing (before)`.
+The last item is transient and expected until the Coordinator syncs the delta at archive
+time; it is not a defect in this branch.
+
+**Markdownlint.** `docker.io/davidanson/markdownlint-cli2:latest` (digests
+`sha256:25066cbc1718f3c1cad29a02a1427fcad72da00db2ab9b6d637de0eea18f3961` and
+`sha256:b08223e17462fa15145e5ec429cd965cda4f9bc006ead6cd4dacc7de1a4edb06`) linted
+`CHANGELOG.md`, `docs/validation.md` and every change artifact. The full run reported the
+accepted MD013 long lines and the legacy documents' existing MD024, MD032, MD033, MD038
+and MD012 findings. A focused run over this new record and the change artifacts reported
+only 139 MD013 long-line findings and no other rule.
+
+**Failed or unavailable for session reasons, not passed.**
+
+- The baseline editor case and the extended case both stopped at `BWRAP_OK` because bare
+  Bubblewrap printed `bwrap: Can't mount proc on /proc: Operation not permitted`, the known
+  refusal of a new proc mount in this nested session engine. Before the test edit, the other
+  existing markers were present. After it, `OPENSPEC_ABSENT`, `NANO_OK`, `EDITOR_OK`,
+  `NANORC_OK`, `UID=1000`, `CODEX_SANDBOX_RAN` and `CODEX_SANDBOX_WRITE_DENIED` were all
+  present. The nano assertions therefore passed; the case as a whole remains failed for the
+  session's pre-existing Bubblewrap reason.
+- `SessionEngineTests` (4 cases) was unavailable: the session engine cannot start a nested
+  engine (`newuidmap`).
+- `test_concurrent_reservation_with_stopped_container`,
+  `test_containerized_caller_with_remapped_socket`,
+  `test_process_rlimit_counts_per_container` and
+  `test_toolchain_library_sources_environment_and_read_only_mount` were not run because each
+  needs a third container at once.
+
+**Maintenance.** Existing installations rebuild with
+`HULL_JADE_MAINTENANCE=1 ./hull-jade.sh --hull-build`, then rerun
+`./hull-jade.sh --hull-setup` or `./hull-jade.sh --hull-qualify`.
+
+Follow-up after closure:
+
+- After the Coordinator's merge and the user's push, check hosted CI on the exact commit.
+- At the next product release's host runs, run the default runtime mode and `--wrapper` in
+  full on WSL and on the macOS Podman Machine, including `SessionEngineTests` and the cases
+  that needed a third container here. Record the results in the release record.
+- After rebuilding an installed release on the Mac and on Windows, open a session and run
+  `git commit` without `-m` in a disposable repository. Confirm that nano opens and that no
+  history-directory warning appears.
+
+### Archive (2026-12-24)
+
+Verification with `openspec-verify-change` found no critical issue and no warning (16/16
+tasks complete, 1/1 requirement and scenario covered, all design decisions followed). Two
+parallel verification subagents on a cheaper, faster model re-ran the 71-test
+credential-free compatibility suite (`tests.test_image_pins`, `tests.test_reference_copy`,
+`tests.test_alignment`, `tests.test_agent_profile`), `py_compile`, `legacy-names.py`,
+`git diff --check`, `openspec validate`, `privacy.py check`, `propagate.py` and
+`update-check.py inventory`; both logs were read directly and passed. The normalized
+requirement digest matched `hull-core` (`7e215bda…`).
+
+The `runtime-image` delta ("A terminal editor is available in the runtime image") was
+synced into `openspec/specs/runtime-image/spec.md`, and the change moved to
+`openspec/changes/archive/2026-12-24-add-jade-nano-editor/` (`b5a5905`). Post-sync checks
+passed: `openspec list --json` returned no active changes; `openspec validate
+runtime-image --type spec --strict` passed; `openspec validate --specs` passed 23 of 23;
+`python3 -I tools/propagate.py ../hull-jade hull-ref-22 HEAD` from `hull-core` reported
+`requirement work: 2` (only the two `range` items of `align-nested-task-limit`); and
+`spec_alignment.compare_checkout` against `hull-core` `HEAD` reported only those two
+`session-container-engine` `missing` departures with no stale, unknown, unneeded or
+`omitted-present` exceptions.
+
 ## Spec alignment with the reference (2026-12-23)
 
 **Change:** `align-wrapper-specs` in `hull-core`.
