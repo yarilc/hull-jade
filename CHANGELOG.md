@@ -61,6 +61,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Terminal editor.** The Codex runtime image now installs `nano`, the editor
+  named by `EDITOR` and `VISUAL` in every session. Git commits without `-m`
+  and other editor-aware commands therefore work, and nano keeps no history.
+  Existing installations rebuild with `HULL_JADE_MAINTENANCE=1` and rerun
+  setup or qualification.
 - **Session engine in the setup guide.** `docs/setup.md` states that every
   session runs the container engine unless `HULL_JADE_ENGINE=0`, and that
   sessions on an image store not yet rebuilt start their engine without the

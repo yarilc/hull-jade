@@ -45,13 +45,6 @@
     },
     {
       "capability": "runtime-image",
-      "requirement": "A terminal editor is available in the runtime image",
-      "kind": "omitted",
-      "reference": "7e215bdaae5e7594dfbc9ae00933a8acca73048ea682644ccc024dd526233dca",
-      "reason": "The Codex runtime image does not install `nano`, so it does not provide the terminal editor."
-    },
-    {
-      "capability": "runtime-image",
       "requirement": "The runtime image starts Bash",
       "kind": "omitted",
       "reference": "f35bfa64762ef87e6b6ba51e443bcbd08c8c2741ce2171fbb33c13501cc1c855",
