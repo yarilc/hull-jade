@@ -87,9 +87,9 @@ In offline, mirror and provider Codex sessions, the agent part SHALL place `--no
 - **WHEN** an unrestricted Codex session or any shell session starts
 - **THEN** neither `--no-daemon` nor any `-c` override is added
 
-### Requirement: Runtime image entrypoint and home
-The runtime image SHALL use `codex` as its entrypoint with `HOME=/hull-home` and `CODEX_HOME=/hull-home/.codex`, and `/workspace` as the working directory. Its home SHALL be created in a layer and contain no baked-in credentials.
+### Requirement: Runtime image entrypoint
+The runtime image SHALL use `codex` as its entrypoint and SHALL set `CODEX_HOME=/hull-home/.codex`.
 
-#### Scenario: Image entrypoint and home
+#### Scenario: Image entrypoint
 - **WHEN** a container starts from the runtime image
-- **THEN** its entrypoint is `codex`, `HOME` is `/hull-home`, and `CODEX_HOME` is `/hull-home/.codex`
+- **THEN** its entrypoint is `codex` and `CODEX_HOME` is `/hull-home/.codex`

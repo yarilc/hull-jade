@@ -45,10 +45,17 @@
     },
     {
       "capability": "runtime-image",
+      "requirement": "A terminal editor is available in the runtime image",
+      "kind": "omitted",
+      "reference": "7e215bdaae5e7594dfbc9ae00933a8acca73048ea682644ccc024dd526233dca",
+      "reason": "The Codex runtime image does not install `nano`, so it does not provide the terminal editor."
+    },
+    {
+      "capability": "runtime-image",
       "requirement": "The runtime image starts Bash",
       "kind": "omitted",
-      "reference": "ae36b0909946c3d587d054d4bc8f38434e2af6f570c25afc24ff0c1b24824d3f",
-      "reason": "The Codex runtime image starts the agent CLI; `container-session` \"Runtime image entrypoint and home\" states its entrypoint and home."
+      "reference": "f35bfa64762ef87e6b6ba51e443bcbd08c8c2741ce2171fbb33c13501cc1c855",
+      "reason": "The Codex runtime image starts the agent CLI; `container-session` \"Runtime image entrypoint\" states its `codex` entrypoint and `CODEX_HOME`."
     }
   ]
 }
