@@ -6,7 +6,7 @@ Provide reliable container sessions under concurrent starts, redirected input, a
 
 ## Requirements
 
-### Requirement: Case-insensitive YOLO environment values
+### Requirement: Codex YOLO flag
 `HULL_JADE_YOLO` SHALL add `--yolo` before a Codex session's unchanged user arguments when enabled.
 
 #### Scenario: Enabled YOLO
