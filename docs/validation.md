@@ -96,6 +96,28 @@ Follow-up after closure:
   `git commit` without `-m` in a disposable repository. Confirm that nano opens and that no
   history-directory warning appears.
 
+### Archive (2026-12-24)
+
+Verification with `openspec-verify-change` found no critical issue and no warning (16/16
+tasks complete, 1/1 requirement and scenario covered, all design decisions followed). Two
+parallel verification subagents on a cheaper, faster model re-ran the 71-test
+credential-free compatibility suite (`tests.test_image_pins`, `tests.test_reference_copy`,
+`tests.test_alignment`, `tests.test_agent_profile`), `py_compile`, `legacy-names.py`,
+`git diff --check`, `openspec validate`, `privacy.py check`, `propagate.py` and
+`update-check.py inventory`; both logs were read directly and passed. The normalized
+requirement digest matched `hull-core` (`7e215bda…`).
+
+The `runtime-image` delta ("A terminal editor is available in the runtime image") was
+synced into `openspec/specs/runtime-image/spec.md`, and the change moved to
+`openspec/changes/archive/2026-12-24-add-jade-nano-editor/` (`b5a5905`). Post-sync checks
+passed: `openspec list --json` returned no active changes; `openspec validate
+runtime-image --type spec --strict` passed; `openspec validate --specs` passed 23 of 23;
+`python3 -I tools/propagate.py ../hull-jade hull-ref-22 HEAD` from `hull-core` reported
+`requirement work: 2` (only the two `range` items of `align-nested-task-limit`); and
+`spec_alignment.compare_checkout` against `hull-core` `HEAD` reported only those two
+`session-container-engine` `missing` departures with no stale, unknown, unneeded or
+`omitted-present` exceptions.
+
 ## Spec alignment with the reference (2026-12-23)
 
 **Change:** `align-wrapper-specs` in `hull-core`.
