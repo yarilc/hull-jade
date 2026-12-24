@@ -15,7 +15,7 @@
 
 ## 2. Install nano in the image recipe
 
-- [x] 2.1 In `Containerfile`, add `nano` between `less` and `patch` in the `apt-get install --no-install-recommends -y` list. Add `    && echo 'unset historylog' >> /etc/nanorc \` right after `    && rm -f /tmp/apt-bootstrap-ca.pem \`. Add no `ENV EDITOR` or `ENV VISUAL`. Verify with `git diff -- Containerfile` that only those two lines are added and that the base digest, `CODEX_VERSION`, the secret mount, the bootstrap and the cleanup are unchanged.
+- [x] 2.1 In `Containerfile`, add `nano` between `less` and `patch` in the `apt-get install --no-install-recommends -y` list. Add `&& echo 'unset historylog' >> /etc/nanorc \` right after `&& rm -f /tmp/apt-bootstrap-ca.pem \`. Add no `ENV EDITOR` or `ENV VISUAL`. Verify with `git diff -- Containerfile` that only those two lines are added and that the base digest, `CODEX_VERSION`, the secret mount, the bootstrap and the cleanup are unchanged.
 - [x] 2.2 In `tests/test_image_pins.py`, add the `TOOLSET` tuple: the common toolset of `runtime-image` plus `bubblewrap`, `python3` and `nano`. Extend `violations()` to report each `TOOLSET` package missing from the `apt-get install` list, and a missing or misplaced `echo 'unset historylog' >> /etc/nanorc` (it must follow the install in the same step) (design decision 4). Add the mutation cases `missing nano package` and `missing nanorc line` to `test_mutated_recipes_are_rejected`, each asserting a violation that names the missing item. Verify that `python3 -B -m unittest -v tests.test_image_pins` passes and that both new cases are listed.
 - [x] 2.3 Lint the recipe with hadolint on both versions: `main`'s `Containerfile` (`git show main:Containerfile` into the scratch directory) and the branch's `Containerfile`, each run as a mounted path, not from stdin. Verify that the branch adds no finding to `main`'s, and log the image reference and digest. If no hadolint image can be pulled in the session, record hadolint as unavailable with the reason.
 - [x] 2.4 Under `CHANGELOG.md` `## [Unreleased]` `### Fixed`, add an entry. It says that the Codex runtime image now installs `nano`, the editor named by `EDITOR` and `VISUAL` in every session. Git commits without `-m` and other editor-aware commands therefore work, and nano keeps no history. Existing installations rebuild with `HULL_JADE_MAINTENANCE=1` and rerun setup or qualification. Verify that `git diff -- CHANGELOG.md` adds only that entry, in the existing style.
@@ -49,8 +49,8 @@
 
 ## 5. Records and closure checks
 
-- [ ] 5.1 From a disposable `hull-ref-22` clone of `hull-core` in the scratch directory, run `python3 -I tools/render_docs.py --check --target ../../../hull-jade --tag hull-ref-22`. Verify that it passes and that `README.md`, `docs/security.md`, `docs/linux.md`, `docs/codex.md` and `agent/readme-notes.md` are unchanged on the branch.
-- [ ] 5.2 Run the credential-free compatibility checks:
+- [x] 5.1 From a disposable `hull-ref-22` clone of `hull-core` in the scratch directory, run `python3 -I tools/render_docs.py --check --target ../../../hull-jade --tag hull-ref-22`. Verify that it passes and that `README.md`, `docs/security.md`, `docs/linux.md`, `docs/codex.md` and `agent/readme-notes.md` are unchanged on the branch.
+- [x] 5.2 Run the credential-free compatibility checks:
   - `python3 -B -m unittest tests.test_image_pins tests.test_reference_copy tests.test_alignment tests.test_agent_profile`, with `HULL_TEST_TMPDIR` set;
   - `python3 -I ../hull-core/tools/legacy-names.py .`;
   - `python3 -I tools/update-check.py inventory` from `hull-core`;
@@ -64,7 +64,7 @@
   - `openspec/changes/add-jade-nano-editor/`.
 
   It must touch no shared file, main spec, policy or rendered document.
-- [ ] 5.3 Add a dated `## Change: add-jade-nano-editor (<date>)` entry at the top of `docs/validation.md`, recording actual evidence:
+- [x] 5.3 Add a dated `## Change: add-jade-nano-editor (<date>)` entry at the top of `docs/validation.md`, recording actual evidence:
   - the recipe change, and the `TOOLSET` and `nanorc` checks with their mutations;
   - the hadolint comparison;
   - the base digest, image ID, `build-inputs-hash` and whether `build-ca` was used;
@@ -77,8 +77,8 @@
   - a "Follow-up after closure" list.
 
   Verify that the entry keeps passed, failed and unavailable evidence apart. Run markdownlint (`davidanson/markdownlint-cli2`) over `CHANGELOG.md`, `docs/validation.md` and the change artifacts, and record it as unavailable if the image cannot be pulled. Verify that it reports no findings beyond the kinds the existing records accept (MD013 on table and long lines).
-- [ ] 5.4 Commit the record, after `privacy.py staged`, as `Record add-jade-nano-editor`. Then run `git diff --check main...HEAD` again and `python3 -I .github/scripts/privacy.py check --ref refs/heads/add-jade-nano-editor`. Verify that both pass, that `git status` is clean, and that `main` still points at `a8932c7`.
-- [ ] 5.5 Check the contents of `../.scratch/add-jade-nano-editor/`, then remove it. Verify that the directory no longer exists. Stop here: the Runner does not sync specs, archive, merge, update the shared memory, delete the branch or push.
+- [x] 5.4 Commit the record, after `privacy.py staged`, as `Record add-jade-nano-editor`. Then run `git diff --check main...HEAD` again and `python3 -I .github/scripts/privacy.py check --ref refs/heads/add-jade-nano-editor`. Verify that both pass, that `git status` is clean, and that `main` still points at `a8932c7`.
+- [x] 5.5 Check the contents of `../.scratch/add-jade-nano-editor/`, then remove it. Verify that the directory no longer exists. Stop here: the Runner does not sync specs, archive, merge, update the shared memory, delete the branch or push.
 
 ## Follow-up after closure
 

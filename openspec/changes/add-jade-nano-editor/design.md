@@ -59,7 +59,7 @@ The shared launcher sets both in every session and is the single source. An imag
 
 - **Package list.** In `tests/test_image_pins.py`, add a `TOOLSET` tuple. It lists the packages that the `runtime-image` requirements name: the common toolset, `bubblewrap`, `python3` and `nano`. `violations()` reports each package missing from the `apt-get install` list, read from the joined recipe text up to the next `&&`.
 - **`nanorc` line.** `violations()` also requires `echo 'unset historylog' >> /etc/nanorc` in the step that runs the install, after it.
-- **Mutations.** `test_mutated_recipes_are_rejected` gains `missing nano package` (the `        nano \` line removed) and `missing nanorc line` (the `echo` line removed). Each must yield a violation that names the missing item.
+- **Mutations.** `test_mutated_recipes_are_rejected` gains `missing nano package` (the `nano` package line removed) and `missing nanorc line` (the `echo` line removed). Each must yield a violation that names the missing item.
 
 This follows the `TOOLSET` precedent of `hull-quartz` and `hull-slate`. It also gives the existing scenario "Common toolset" a credential-free check, at the cost of one tuple.
 
