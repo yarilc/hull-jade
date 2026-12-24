@@ -173,6 +173,10 @@ class NetworkRuntime(unittest.TestCase):
     def assert_success(self, result):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def sessions(self):
+        """Session directories left in the runtime directory; retained traffic logs stay in netlog/."""
+        return (path for path in self.runtime.iterdir() if path.name != 'netlog')
+
     def owned_proxies(self):
         # Other operators/tests can legitimately have the same role label.
         # Attribute resources to this disposable runtime, never to the role alone.
@@ -408,7 +412,7 @@ PY
 """, **environment)
         self.assert_success(result)
         self.assertIn('profile=controlled-test', result.stderr)
-        self.assertFalse(list(self.runtime.iterdir()), 'session transport/configuration leaked')
+        self.assertFalse(list(self.sessions()), 'session transport/configuration leaked')
         self.assertIn('policy-denied', result.stderr)
         self.assertNotIn('fixture-secret-token', result.stderr)
         ca_result = self.shell("""test "$SSL_CERT_FILE" = /hull-home/ca/bundle.pem
@@ -422,7 +426,7 @@ test "$(curl --fail --silent --show-error --max-time 10 https://localhost.locald
         self.assert_success(ca_result)
         self.assertEqual((self.base / 'state/ca').stat().st_mode & 0o777, 0o700)
         self.assertEqual((self.base / 'state/ca').stat().st_uid, os.getuid())
-        self.assertFalse(list(self.runtime.iterdir()))
+        self.assertFalse(list(self.sessions()))
         self.assertEqual(self.owned_proxies(), [])
         self.podman('container', 'exists', foreign)
 
@@ -509,7 +513,7 @@ sys.exit(37)
                     cli_version = re.search(r'^ARG CODEX_VERSION=(\S+)$',
                                             (ROOT / 'Containerfile').read_text(), re.MULTILINE)[1]
                     self.assertIn(f'codex-cli {cli_version}', result.stdout)
-            self.assertFalse(list(self.runtime.iterdir()))
+            self.assertFalse(list(self.sessions()))
 
     def test_actual_codex_shell_tool_with_synthetic_responses_api(self):
         context, environment = self.provider_fixture()
