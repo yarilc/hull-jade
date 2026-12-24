@@ -33,6 +33,28 @@
 
 No runner mode covers these specification and document changes.
 
+### Fixes after verification (2026-12-24)
+
+**Housekeeping.** Branch `align-wrapper-specs-fixes` from `main`. Product specs take the reference texts of group 10: "Transparent invocation and terminal handling", the renamed "Runtime modes with a profile default", and the seven requirements added to `container-launcher`, `network-egress` and `shared-launcher` ("Approval bypass preference validation", "Launch verification boundaries are documented", "Workspace-index container names", "Owned container identity evidence", "Interrupted creation reconciliation", "Agent session settings win over toolchain variables" and "Other provider upstreams need named profiles").
+
+**Own-capability decisions.**
+- **Removed restatements:** `container-session` "Reserve session names atomically" (`container-launcher/Owned container lifecycle`, `A released name is created once more`, `Workspace-index container names`); "Restrict cleanup to the owned container" (`Owned container lifecycle`, `Bounded session shutdown`, `Owned container identity evidence`); "Forward handled signals with bounded shutdown" (`Bounded session shutdown`, `Signals reach the session once`); "Preserve session exit status" (`Owned container lifecycle`, `Bounded session shutdown`); "Select terminal mode from caller streams" (`Transparent invocation and terminal handling`); "Document session behavior" (`Transparent invocation and terminal handling`, `Shutdown prerequisite and user guidance`, `First-user setup and migration guidance`); "Explicit network mode admission" (`network-egress/Runtime modes with a profile default`, `container-launcher/Missing offline installation directs to setup`); "Name collisions are confirmed by ownership" (`Owned container lifecycle`); "Session environment is fixed by the launcher" and "Shell mode passes its arguments" (`Transparent invocation and terminal handling`, `Extra variables forwarded by name`); "Session name and init process" (`Owned container lifecycle`); "Read-only engine queries are bounded" (`Verified launch engine`); "First-user setup guidance" (`First-user setup and migration guidance`); "Local or explicit same-host Unix execution" (`Supported launch contexts`); "Preserve Podman verification response boundaries" (`Single-record launch verification response`).
+- **Removed shared-behavior copies now in the reference:** "Allocate directory-based names from all containers" (`Workspace-index container names`); "Bound interrupted container creation" (`Interrupted creation reconciliation`); "Interrupted creation is recovered by ownership label" (`Interrupted creation reconciliation`); "Document verification input boundaries" (`Launch verification boundaries are documented`).
+- **Split:** "Case-insensitive YOLO environment values" keeps `HULL_JADE_YOLO` adding `--yolo` and native-argument behavior; boolean validation, shell/probe exclusion, documentation and the boundary are in `container-launcher/Approval bypass preference validation`, `container-isolation/Shell options do not weaken the network boundary` and `container-launcher/Leftover delegation opt-in is refused`. "Separate OpenAI authentication profiles" keeps the OpenAI profile hosts, credential and extension behavior; named profiles for other upstreams and browser-callback rules are in `network-egress/Other provider upstreams need named profiles`, and wildcard rejection is in `network-egress/Exact destination enforcement outside the agent`.
+- **Agent rules kept:** "Codex native sandbox under the outer boundary" and "Protected Codex arguments by mode".
+- **Entrypoint requirement added:** "Runtime image entrypoint and home" states the `codex` entrypoint, `/hull-home` and `CODEX_HOME=/hull-home/.codex` from `Containerfile` and the profile.
+
+**Exception reasons edited.** `container-launcher` "Offline is the default runtime mode" names "Runtime modes with a profile default". `runtime-image` "The runtime image starts Bash" names `container-session` "Runtime image entrypoint and home".
+
+**Checks.**
+- `python3 -I tools/propagate.py ../hull-jade hull-ref-22 HEAD` from `hull-core`: `requirement work: 2`, both `range` (`session-container-engine` "Nested containers have no default task limit" and "Nested engine defaults and PID-namespace-safe reconciliation", both missing).
+- `openspec validate --specs`: 23 passed, 0 failed.
+- `git diff --check`, `python3 -I ../hull-core/tools/legacy-names.py .` and the title search outside archive and validation record: passed.
+- `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-fixes`: passed.
+- Own-capability check: no restatement remains; each split states only the agent's part; an own requirement states the `codex` entrypoint of `Containerfile`.
+
+No runner mode covers these specification and document changes.
+
 ## Real-account checks (2026-12-23)
 
 The operator reported that they tested every version of `hull-jade` pushed
